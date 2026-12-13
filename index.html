@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>z² + c · fractals, finance and terminals</title>
+    <meta name="description" content="A live WebGL deep zoom into the Mandelbrot set, a fractal explorer that runs in a terminal, and a handful of finance and terminal projects." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="z² + c" />
+    <meta property="og:description" content="Fractals, finance and terminals. The background is a live deep zoom." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235ee7ff'/%3E%3Cstop offset='.5' stop-color='%239b7bff'/%3E%3Cstop offset='1' stop-color='%23ff6ad5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2305060a'/%3E%3Ccircle cx='38' cy='32' r='14' fill='url(%23g)'/%3E%3Ccircle cx='19' cy='32' r='7' fill='url(%23g)'/%3E%3Ccircle cx='9' cy='32' r='2.5' fill='url(%23g)'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="site.css" />
+    <script type="module" src="js/main.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#mandelbrot">Skip to content</a>
+
+    <header class="nav" id="nav">
+      <a class="brand" href="#top" aria-label="z squared plus c, back to the top">z<sup>2</sup>+c</a>
+      <nav aria-label="Sections">
+        <a href="#mandelbrot">mandelbrot</a>
+        <a href="#undersleep">undersleep</a>
+        <a href="#projects">projects</a>
+        <a href="#about">about</a>
+      </nav>
+    </header>
+
+    <section class="hero" id="top" aria-label="Introduction">
+      <canvas id="fractal" role="img" aria-label="A live, slowly zooming picture of the Mandelbrot set"></canvas>
+      <canvas id="fractal-ascii" aria-hidden="true"></canvas>
+      <div class="hero-shade" aria-hidden="true"></div>
+
+      <div class="hero-copy">
+        <p class="eyebrow">z ↦ z² + c</p>
+        <h1>I build things that <span class="grad">zoom</span>, scan, price and simulate.</h1>
+        <p class="lede">Fractals in the terminal, finance tools that show their working, and one horror game. The background is live: a deep zoom on your GPU, using the same perturbation maths as my terminal explorer.</p>
+        <div class="cta">
+          <button type="button" class="btn primary" id="explore">Explore the fractal</button>
+          <a class="btn ghost" href="#projects">See the projects</a>
+        </div>
+      </div>
+
+      <div class="hud" id="hud">
+        <p class="readout" id="readout" aria-live="off">Warming up the GPU…</p>
+        <div class="controls" role="toolbar" aria-label="Fractal controls">
+          <button type="button" class="chip" id="autopilot" aria-pressed="true" title="Autopilot (space)">Autopilot</button>
+          <button type="button" class="chip" id="ascii" aria-pressed="false" title="ASCII mode (a)">ASCII</button>
+          <label class="chip select explore-only">
+            <span class="visually-hidden">Formula</span>
+            <select id="formula">
+              <option value="mandelbrot">Mandelbrot</option>
+              <option value="ship">Burning Ship</option>
+            </select>
+          </label>
+          <label class="chip select">
+            <span class="visually-hidden">Colour scheme</span>
+            <select id="palette"></select>
+          </label>
+          <button type="button" class="chip explore-only" id="reset" title="Back to the whole set (r)">Reset</button>
+          <button type="button" class="chip explore-only" id="close" title="Close (Esc)">Close ✕</button>
+        </div>
+        <p class="hint explore-only">Drag to move · scroll or pinch to zoom · double-click to dive · <kbd>space</kbd> autopilot · <kbd>Esc</kbd> to close</p>
+      </div>
+    </section>
+
+    <main>
+      <section class="section" id="mandelbrot" aria-labelledby="mandelbrot-title">
+        <div class="section-head">
+          <p class="eyebrow">Featured · Node.js · zero dependencies</p>
+          <h2 id="mandelbrot-title">mandelbrot</h2>
+          <p class="lede">A deep-zoom fractal explorer that runs in a terminal, drawn entirely in text. It zooms to <strong>10<sup>288</sup>×</strong>, about 260 orders of magnitude past where ordinary floating point gives up, on every CPU core, with no dependencies at all.</p>
+        </div>
+
+        <figure class="terminal" id="terminal">
+          <div class="term-bar">
+            <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="term-title">mandelbrot — 110×35</span>
+            <span class="term-nav">
+              <button type="button" id="term-prev" aria-label="Previous frame">‹</button>
+              <button type="button" id="term-play" aria-label="Pause" aria-pressed="false">❚❚</button>
+              <button type="button" id="term-next" aria-label="Next frame">›</button>
+            </span>
+          </div>
+          <div class="term-body">
+            <p class="term-cmd" id="term-cmd"><span class="prompt">$</span> <span id="term-typed"></span><span class="cursor" aria-hidden="true"></span></p>
+            <canvas id="term-canvas" role="img" aria-label="A frame rendered by the terminal explorer"></canvas>
+            <p class="term-info" id="term-info"></p>
+          </div>
+          <figcaption>Real output, recorded straight from the program: a double spiral, a dive 10<sup>28</sup>× deep, the Burning Ship, a Julia set, the Feigenbaum point in braille, the 3D Mandelbulb, Seahorse Valley and the whole set.</figcaption>
+        </figure>
+
+        <ul class="features">
+          <li><h3>Arbitrary precision</h3><p>The view centre is a 1,100-bit BigInt. One reference orbit is computed exactly and every other point follows only its tiny difference from it in fast doubles: perturbation theory, with rebasing instead of glitch correction.</p></li>
+          <li><h3>Five formulas and a bulb</h3><p>Mandelbrot, Julia, Burning Ship, Tricorn and Multibrot, plus a raymarched 3D Mandelbulb that spins in text. The Burning Ship's folds are perturbed exactly too.</p></li>
+          <li><h3>Four ways to draw</h3><p>ASCII, edges, blocks and braille. Fifteen colour schemes, colour cycling, a rippling character wave, truecolor or 256 colours, and plain text for pipes.</p></li>
+          <li><h3>An autopilot</h3><p>It hunts for the most detailed edge near the centre and dives, and when it hits bottom it starts again somewhere new. Iteration limits grow with depth on their own.</p></li>
+          <li><h3>Every core</h3><p>Worker threads share memory, frames you've already moved away from are cancelled mid-render, and it keeps frames under about 30&nbsp;ms while you move.</p></li>
+          <li><h3>19 famous places</h3><p>Including Misiurewicz points found with Newton's method. They look the same at every depth, so you can dive into them forever. Snapshots save as text, ANSI and HTML.</p></li>
+        </ul>
+      </section>
+
+      <section class="section split" id="undersleep" aria-labelledby="undersleep-title">
+        <div class="section-head">
+          <p class="eyebrow">A game · lives inside mandelbrot</p>
+          <h2 id="undersleep-title">undersleep</h2>
+          <p class="lede">A small horror game for the terminal. You go down, and something keeps track of how deep you went, who stayed, and how often it caught you. Arrows or the mouse to move. It wants a big dark terminal, and for you to be alone.</p>
+          <p class="warning" role="note"><strong>Photosensitivity warning:</strong> the game and its preview have moving, pulsing, high-contrast colour and sudden faces.</p>
+        </div>
+        <div class="gif-frame">
+          <img id="gif" src="undersleep-poster.png" data-gif="undersleep.gif" width="630" height="392" alt="undersleep: dark ASCII rooms in red, blue and green, with the words 'press.' and 'it kept that one.'" />
+          <button type="button" class="btn primary play" id="gif-play">Play the preview (flashing)</button>
+        </div>
+      </section>
+
+      <section class="section" id="projects" aria-labelledby="projects-title">
+        <div class="section-head">
+          <p class="eyebrow">Everything else</p>
+          <h2 id="projects-title">Projects</h2>
+          <p class="lede">Mostly where finance meets code, plus a couple of terminal toys. Every one has its own tests.</p>
+        </div>
+        <ul class="cards">
+          <li class="card wide-2 wide-3">
+            <div class="card-top"><h3>redscan</h3><span class="tag public">public</span></div>
+            <p>An unreasonably good-looking port scanner and IP pinger for the terminal: a live radar dashboard, banner grabbing, latency sparklines, six palettes, and a mushroom cloud when a host goes offline.</p>
+            <p class="stack">Python · TUI · networking</p>
+            <a class="card-link" href="https://github.com/gavingimmestad/redscan">Source <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="card-top"><h3>options-pricer</h3><span class="tag">private</span></div>
+            <p>Option pricing from Black-Scholes up: Greeks, implied volatility, binomial trees for American options, Crank-Nicolson, Longstaff-Schwartz, Heston, Merton jumps and barriers. Every model is checked against an independent method.</p>
+            <p class="stack">Python · NumPy · quant</p>
+          </li>
+          <li class="card">
+            <div class="card-top"><h3>backtest-lab</h3><span class="tag">private</span></div>
+            <p>A look-ahead-free portfolio backtester. SMA crossover, dual momentum and inverse-volatility strategies with trading costs, drifting weights, Sharpe, Sortino and drawdowns, and SVG charts.</p>
+            <p class="stack">Python · pandas · backtesting</p>
+          </li>
+          <li class="card wide-3">
+            <div class="card-top"><h3>ThorpTerminal</h3><span class="tag">private</span></div>
+            <p>A Windows desktop finance suite: retirement planning, DCF and bond valuation, options pricing, live markets and paper trading, portfolio optimisation and backtesting in one app.</p>
+            <p class="stack">Python · JavaScript · desktop</p>
+          </li>
+          <li class="card">
+            <div class="card-top"><h3>loan-calculator</h3><span class="tag">private</span></div>
+            <p>Mortgage and loan payoff in the browser: payment, total interest, payoff date, extra and biweekly payments, property tax, insurance and PMI that drops off on schedule, charts and a CSV schedule.</p>
+            <p class="stack">JavaScript · static site · no dependencies</p>
+          </li>
+          <li class="card">
+            <div class="card-top"><h3>monte-carlo-sim</h3><span class="tag public">public</span></div>
+            <p>Estimating π five ways by random sampling, each with a confidence interval, then measuring how fast each one converges and how often its intervals really contain π.</p>
+            <p class="stack">Python · statistics</p>
+            <a class="card-link" href="https://github.com/gavingimmestad/monte-carlo-sim">Source <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="card-top"><h3>commitbot</h3><span class="tag public">public</span></div>
+            <p>Run a command and commit whatever it changed. Works as a GitHub Action or locally, refuses to touch unrelated work, and retries when the branch moves under it.</p>
+            <p class="stack">Shell · GitHub Actions</p>
+            <a class="card-link" href="https://github.com/gavingimmestad/commitbot">Source <span aria-hidden="true">→</span></a>
+          </li>
+        </ul>
+      </section>
+
+      <section class="section about" id="about" aria-labelledby="about-title">
+        <div class="section-head">
+          <p class="eyebrow">About</p>
+          <h2 id="about-title">Maths you can look at, money you can model.</h2>
+        </div>
+        <div class="about-body">
+          <p>I like the places where maths turns into pictures and money turns into maths. Most of what's here is one or the other: a fractal explorer that lives in a terminal, pricing models, backtests and calculators, and a port scanner far prettier than it needs to be.</p>
+          <p>I build things from scratch, usually without dependencies, and I test them against something independent: published tables, closed forms, or a slower method that's obviously right. The deep zoom at the top of this page is tested the same way: its GPU maths is checked in float32 against plain iteration.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <p>No cookies, no trackers, no frameworks. Hand-written HTML, CSS and WebGL. <a href="https://github.com/gavingimmestad/undersleep">Source</a></p>
+    </footer>
+  </body>
+</html>

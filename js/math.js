@@ -1,0 +1,161 @@
+// The maths behind the site's fractals. No DOM in here, so the tests can run it in Node.
+// The GPU shader in fractal.js runs the same perturbation loop as perturb() below.
+
+// Cosine palettes, colour(t) = a + b cos(2 pi (c t + d)), after Inigo Quilez.
+// The same fifteen schemes as the terminal explorer.
+export const PALETTES = {
+  rainbow: { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1, 1, 1], d: [0, 0.33, 0.67] },
+  sunset: { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1, 1, 1], d: [0, 0.1, 0.2] },
+  ocean: { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1, 0.7, 0.4], d: [0, 0.15, 0.2] },
+  electric: { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [2, 1, 0], d: [0.5, 0.2, 0.25] },
+  lava: { a: [0.8, 0.5, 0.4], b: [0.2, 0.4, 0.2], c: [2, 1, 1], d: [0, 0.25, 0.25] },
+  ice: { a: [0.4, 0.6, 0.8], b: [0.4, 0.4, 0.3], c: [1, 1, 1], d: [0.5, 0.5, 0.5] },
+  matrix: { a: [0.05, 0.5, 0.15], b: [0.05, 0.5, 0.15], c: [1, 1, 1], d: [0, 0, 0] },
+  vapor: { a: [0.7, 0.5, 0.8], b: [0.3, 0.4, 0.2], c: [1, 1, 1], d: [0, 0.5, 0.25] },
+  mono: { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1, 1, 1], d: [0, 0, 0] },
+  gold: { a: [0.6, 0.45, 0.15], b: [0.4, 0.35, 0.15], c: [1, 1, 1], d: [0, 0.05, 0.1] },
+  neon: { a: [0.5, 0.5, 0.5], b: [0.5, 0.5, 0.5], c: [1, 1, 0.5], d: [0.8, 0.9, 0.3] },
+  forest: { a: [0.25, 0.45, 0.2], b: [0.2, 0.35, 0.15], c: [1, 1, 1], d: [0.1, 0.2, 0.4] },
+  blood: { a: [0.5, 0.06, 0.08], b: [0.5, 0.06, 0.08], c: [1, 1, 1], d: [0, 0, 0] },
+  candy: { a: [0.8, 0.62, 0.75], b: [0.2, 0.3, 0.25], c: [1, 1, 1], d: [0, 0.33, 0.67] },
+  aurora: { a: [0.3, 0.6, 0.5], b: [0.3, 0.4, 0.4], c: [1, 1, 1], d: [0.6, 0.1, 0.3] },
+};
+export const PALETTE_NAMES = Object.keys(PALETTES);
+
+const clamp01 = (v) => Math.min(1, Math.max(0, v));
+
+/** Palette colour at t as [r, g, b], each 0..1. */
+export function paletteColor(name, t) {
+  const p = PALETTES[name] ?? PALETTES.rainbow;
+  return [0, 1, 2].map((k) => clamp01(p.a[k] + p.b[k] * Math.cos(2 * Math.PI * (p.c[k] * t + p.d[k]))));
+}
+
+// Escape when |z|^2 passes this. Far beyond 4, so the smooth colouring has no seams.
+export const BAILOUT = 1e6;
+
+export const FORMULAS = {
+  mandelbrot: { label: 'Mandelbrot', home: { re: -0.6, im: 0, width: 3.6 }, flip: 1 },
+  // The ship is drawn with the imaginary axis pointing down, so it sails upright.
+  ship: { label: 'Burning Ship', home: { re: -0.45, im: -0.5, width: 3.6 }, flip: -1 },
+};
+
+/** |c + d| - |c|, without losing d to rounding when c is much bigger (for the ship's abs()). */
+export function diffabs(c, d) {
+  const cd = c + d;
+  if (c >= 0) return cd >= 0 ? d : -d - 2 * c;
+  return cd > 0 ? d + 2 * c : -d;
+}
+
+/**
+ * Reference orbit Z_0 = 0, Z_k+1 = f(Z_k) + C at the view centre, in doubles.
+ * Stops after maxIter steps or once |Z|^2 passes BAILOUT. Returns [re0, im0, re1, im1, ...].
+ */
+export function referenceOrbit(cre, cim, maxIter, formula = 'mandelbrot') {
+  const ship = formula === 'ship';
+  const out = [0, 0];
+  let x = 0;
+  let y = 0;
+  for (let k = 0; k < maxIter; k++) {
+    const nx = x * x - y * y + cre;
+    y = (ship ? 2 * Math.abs(x * y) : 2 * x * y) + cim;
+    x = nx;
+    out.push(x, y);
+    if (x * x + y * y > BAILOUT) break;
+  }
+  return Float64Array.from(out);
+}
+
+/** Smooth (continuous) iteration count from the step it escaped on and |z|^2 there. */
+export const smoothIter = (i, r2) => i + 1 - Math.log2(0.5 * Math.log(r2));
+
+/**
+ * Escape time of the point C + dc, following only its difference d from the reference orbit
+ * (perturbation theory). With rebasing (Zhuoran, 2021): when |Z + d| drops below |d|, or the
+ * reference runs out, carry on from d = Z + d at the start of the orbit. That replaces the
+ * usual glitch detection. Returns the smooth iteration count, or -1 if it never escaped.
+ */
+export function perturb(orbit, dcre, dcim, maxIter, formula = 'mandelbrot') {
+  const ship = formula === 'ship';
+  const len = orbit.length / 2;
+  let dx = 0;
+  let dy = 0;
+  let m = 0;
+  for (let i = 0; i < maxIter; i++) {
+    const X = orbit[2 * m];
+    const Y = orbit[2 * m + 1];
+    const nx = (2 * X + dx) * dx - (2 * Y + dy) * dy + dcre;
+    dy = (ship ? 2 * diffabs(X * Y, X * dy + Y * dx + dx * dy) : 2 * (X * dy + Y * dx + dx * dy)) + dcim;
+    dx = nx;
+    m++;
+    const zx = orbit[2 * m] + dx;
+    const zy = orbit[2 * m + 1] + dy;
+    const r2 = zx * zx + zy * zy;
+    if (r2 > BAILOUT) return smoothIter(i, r2);
+    if (r2 < dx * dx + dy * dy || m >= len - 1) {
+      dx = zx;
+      dy = zy;
+      m = 0;
+    }
+  }
+  return -1;
+}
+
+/** Plain iteration of C in doubles: the slow, obvious version, for checking perturb(). */
+export function direct(cre, cim, maxIter, formula = 'mandelbrot') {
+  const ship = formula === 'ship';
+  let x = 0;
+  let y = 0;
+  for (let i = 0; i < maxIter; i++) {
+    const nx = x * x - y * y + cre;
+    y = (ship ? 2 * Math.abs(x * y) : 2 * x * y) + cim;
+    x = nx;
+    const r2 = x * x + y * y;
+    if (r2 > BAILOUT) return smoothIter(i, r2);
+  }
+  return -1;
+}
+
+/** Iteration limit for a view of this width: more detail needs more steps the deeper you go. */
+export function iterationsFor(width) {
+  const depth = Math.max(0, Math.log2(3.6 / width));
+  return Math.round(Math.min(6000, 220 + 34 * depth + 1.1 * depth * depth));
+}
+
+// Where the autopilot dives. The spiral and junction centres are Misiurewicz points,
+// which look alike at every depth; the rest stop where the picture is best.
+// Doubles run out of digits near widths of 1e-13, so no dive goes deeper than that.
+export const DIVES = [
+  { name: 'Seahorse Valley', re: -0.7436438870371587, im: 0.13182590420531197, width: 4e-12, palette: 'ocean' },
+  { name: 'Double spiral', re: -0.7756837680090538, im: 0.1364673682946901, width: 4e-12, palette: 'electric' },
+  { name: 'Triple junction', re: -0.10109636384562212, im: 0.95628651080914151, width: 4e-12, palette: 'vapor' },
+  { name: 'Feigenbaum point', re: -1.4011551890920506, im: 0, width: 4e-12, palette: 'gold' },
+  { name: 'Quad junction', re: 0.36636298342276435, im: 0.59153377326144518, width: 4e-12, palette: 'aurora' },
+  { name: 'A mini Mandelbrot', re: -1.7548776662466927, im: 0, width: 0.04, palette: 'lava' },
+  { name: 'Burning Ship', formula: 'ship', re: -1.7626, im: -0.012, width: 0.075, palette: 'sunset' },
+];
+
+/**
+ * Each value's rank among the escaped ones, 0 (fastest out) to 1 (slowest); -1 stays -1.
+ * Ranking spreads characters and colours evenly over a frame however deep it is
+ * (histogram equalisation), as the terminal explorer does.
+ */
+export function ranks(values) {
+  const order = [];
+  for (let i = 0; i < values.length; i++) if (values[i] >= 0) order.push(i);
+  order.sort((a, b) => values[a] - values[b]);
+  const out = new Float32Array(values.length).fill(-1);
+  const m = order.length;
+  for (let r = 0; r < m; r++) out[order[r]] = m > 1 ? r / (m - 1) : 1;
+  return out;
+}
+
+/** Characters for ASCII mode, sparse to dense, as in the terminal explorer. */
+export const RAMPS = { classic: ' .:-=+*#%@' };
+
+/** "2.4 × 10^12" style magnification for a view width. */
+export function formatZoom(width, home = 3.6) {
+  const z = home / width;
+  if (z < 1000) return `${z < 10 ? z.toFixed(1) : Math.round(z)}×`;
+  const e = Math.floor(Math.log10(z));
+  return `${(z / 10 ** e).toFixed(1)} × 10^${e}`;
+}

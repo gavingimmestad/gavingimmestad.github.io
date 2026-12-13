@@ -1,17 +1,59 @@
 # undersleep
 
-![](undersleep.gif)
+The source of a personal site: a live deep zoom into the Mandelbrot set on your GPU, real output from a terminal fractal explorer, and a few finance and terminal projects.
+
+**Live: https://gavingimmestad.github.io/undersleep/**
+
+The undersleep game that used to live here moved into the mandelbrot explorer, where it has its own spot on the menu.
+
+## What's on the page
+
+- **A live deep zoom.** The background dives on its own through seven famous places (Seahorse Valley, a double spiral, the Feigenbaum point, a mini Mandelbrot, the Burning Ship and more) to about 10<sup>12</sup>×, with the 15 colour schemes from the terminal explorer.
+- **Explore mode.** Drag to move, scroll or pinch to zoom, double-click to dive, `space` for the autopilot, `a` for ASCII, `p` for the next palette, `f` to switch to the Burning Ship, `r` to reset, `Esc` to leave. The address bar keeps a `#view=` link to wherever you are, so a view can be shared.
+- **ASCII mode.** The same view drawn as coloured characters, ranked like the terminal explorer ranks them.
+- **A terminal window** playing frames recorded from the real program, including a dive 10<sup>28</sup>× deep and the 3D Mandelbulb.
+- **undersleep's preview**, which only plays when asked, because it flashes.
+
+## How the deep zoom works
+
+Plain float32 maths on a GPU turns to mush near 10<sup>5</sup>×. Instead, the page computes one *reference orbit* at the centre of the view in JavaScript doubles and uploads it as a texture. Each pixel then iterates only its tiny difference from that orbit, in float32 (perturbation theory):
 
 ```
-npx github:gavingimmestad/undersleep
+d(n+1) = 2·Z(n)·d(n) + d(n)² + dc
 ```
 
-Needs Node 18. A big dark terminal. Alone, if you can.
+When the full value `Z + d` gets smaller than `d`, or the reference runs out, the pixel carries on from `d = Z + d` at the start of the orbit (rebasing). That replaces the usual glitch detection, and it lets the reference escape early. The Burning Ship's `abs()` folds are perturbed exactly with `diffabs`. Filaments thinner than a pixel stay visible thanks to a distance estimate from the derivative `dz/dc`. The render resolution drops when frames get slow and recovers when there's room.
 
-**Moving, pulsing, high-contrast colour throughout. Please don't play if you are photosensitive.**
+The depth limit is the centre itself: doubles carry about 16 digits, so the page stops near widths of 10<sup>-13</sup>. The terminal explorer gets past that with 1,100-bit BigInt centres.
 
-It keeps one small file, `~/.undersleep.json`. Delete it if you want to be forgotten.
+`js/math.js` holds all of the maths with no DOM, and the tests check it against plain iteration. That includes a float32 copy of the shader's loop at a 10<sup>11</sup>× zoom.
 
-Arrows or WASD to move, space to be still. Or point and click: it goes where you point, and the other button is stillness. It watches the pointer too.
+## Run it
 
-`q` leaves. MIT.
+It's a static site with no build step and no dependencies:
+
+```bash
+python -m http.server 8000    # then open http://localhost:8000
+npm test                      # node --test
+```
+
+`tools/capture.mjs` re-records the terminal frames from a local copy of the mandelbrot explorer: `node tools/capture.mjs ../mandelbrot`.
+
+## Layout
+
+| Path | |
+|---|---|
+| `index.html`, `site.css` | the page |
+| `js/math.js` | palettes, reference orbits, perturbation, dive targets: pure and tested |
+| `js/fractal.js` | the WebGL2 renderer and the ASCII painter |
+| `js/hero.js` | autopilot, explore mode, controls, adaptive resolution |
+| `js/terminal.js` | plays `frames.json` in the terminal window |
+| `test/math.test.mjs` | `node --test` suite |
+
+## Privacy
+
+No cookies, analytics, trackers, web fonts or third-party requests. Everything is served from this repository.
+
+## License
+
+MIT
