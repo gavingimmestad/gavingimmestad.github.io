@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RedScan report: 127.0.0.1</title>
+<style>
+.r1 {color: #727272; text-decoration-color: #727272}
+.r2 {font-weight: bold}
+.r3 {color: #727272; text-decoration-color: #727272; font-weight: bold}
+.r4 {color: #98e024; text-decoration-color: #98e024}
+.r5 {color: #c4c5b5; text-decoration-color: #c4c5b5; background-color: #f4005f; font-weight: bold}
+.r6 {color: #f4005f; text-decoration-color: #f4005f; font-weight: bold}
+.r7 {color: #fd971f; text-decoration-color: #fd971f; font-weight: bold}
+.r8 {color: #58d1eb; text-decoration-color: #58d1eb; font-weight: bold}
+.r9 {color: #fd971f; text-decoration-color: #fd971f}
+.r10 {color: #58d1eb; text-decoration-color: #58d1eb}
+body { color: #d9d9d9; background-color: #0c0c0c; margin: 0; padding: 16px; }
+pre { margin: 0 auto; width: max-content; max-width: 100%; overflow-x: auto; }
+</style>
+</head>
+<body>
+<pre style="font-family:'Cascadia Mono',Consolas,Menlo,'DejaVu Sans Mono',monospace"><code style="font-family:inherit"><span class="r1">RedScan 2.5.0, 2026-12-14 23:12+00:00</span>
+
+Scan report for <span class="r2">127.0.0.1</span><span class="r3">, private address</span>
+
+<span class="r2">PORT      STATE  SERVICE     LATENCY  VERSION         INFO</span>
+21/tcp    <span class="r4">open </span>  ftp          0.5 ms  vsftpd 2.3.4   <span class="r1"> 220 (vsFTPd 2.3.4)</span>
+23/tcp    <span class="r4">open </span>  telnet       0.4 ms                 <span class="r1"> Ubuntu 14.04 LTS</span>
+2375/tcp  <span class="r4">open </span>  docker       0.7 ms  Docker 20.10.7
+6379/tcp  <span class="r4">open </span>  redis         23 ms
+8080/tcp  <span class="r4">open </span>  http-proxy    23 ms  Apache 2.4.49  <span class="r1"> Staging admin</span>
+
+<span class="r1">5 ports in 1.05s: 5 open, 0 closed, 0 filtered.</span>
+
+<span class="r2">Audit: 13 findings (</span><span class="r5">1 critical</span><span class="r2">, </span><span class="r6">5 high</span><span class="r2">, </span><span class="r7">3 medium</span><span class="r2">, </span><span class="r8">3 low</span><span class="r2">, </span><span class="r3">1 info</span><span class="r2">)</span><span class="r3">, risk 100/100 (critical)</span>
+
+<span class="r5">CRITICAL</span>    21/tcp  <span class="r2">Server version that shipped with a backdoor</span><span class="r1">  backdoored-release</span>
+                    vsftpd 2.3.4 was distributed with a backdoor that opens a root shell on port 6200
+                    (CVE-2011-2523).
+                    <span class="r1">Fix: </span>Replace it with a clean build and treat the host as compromised.
+                    <span class="r1">T1190, CWE-506</span>
+
+<span class="r6">HIGH    </span>    23/tcp  <span class="r2">Telnet exposed</span><span class="r1">  exposed-telnet</span>
+                    Logins and sessions cross the network in cleartext.
+                    <span class="r1">Fix: </span>Disable Telnet and use SSH.
+                    <span class="r1">T1040, CWE-319</span>
+
+<span class="r6">HIGH    </span>  2375/tcp  <span class="r2">Docker API exposed without TLS</span><span class="r1">  exposed-docker-api</span>
+                    It answered GET /version with no credentials (Docker 20.10.7, API 1.41). Whoever reaches
+                    this port can start privileged containers and take over the host.
+                    <span class="r1">Fix: </span>Close 2375; use the local socket, or mutual TLS on 2376.
+                    <span class="r1">T1610, CWE-306</span>
+
+<span class="r6">HIGH    </span>  6379/tcp  <span class="r2">Data service works without a login</span><span class="r1">  datastore-no-login</span>
+                    It answered PING with +PONG without a login. Anyone who can reach it can read and change
+                    its data.
+                    <span class="r1">Fix: </span>Turn on authentication (requirepass or ACLs in Redis, authorization in MongoDB, SASL
+                    in Memcached, security in Elasticsearch, allow_anonymous false in Mosquitto, scram-sha-256
+                    in place of trust in PostgreSQL&#x27;s pg_hba.conf, auth-enabled in InfluxDB, basic_auth_users
+                    in Prometheus&#x27;s web config file, enforce.auth.enabled in ZooKeeper, an admin in CouchDB&#x27;s
+                    local.ini, etcdctl auth enable in etcd), then bind the service to a private interface.
+                    <span class="r1">T1190, CWE-306</span>
+
+<span class="r6">HIGH    </span>  8080/tcp  <span class="r2">.env file downloadable from the web server</span><span class="r1">  http-dotenv-exposed</span>
+                    GET /.env answered with settings for APP_ENV, DB_PASSWORD. It holds the application&#x27;s
+                    settings, which usually means its database password and API keys.
+                    <span class="r1">Fix: </span>Keep .env out of the web root, or deny every path that starts with a dot, then change
+                    every password and key it held.
+                    <span class="r1">T1552.001, CWE-538</span>
+
+<span class="r6">HIGH    </span>  8080/tcp  <span class="r2">Apache version that serves files outside the web root (CVE-2021-41773)</span>
+                    <span class="r1">apache-path-traversal</span>
+                    Its Server header says Apache/2.4.49. A URL with an encoded ../ in it reaches files
+                    outside the document root that &#x27;Require all denied&#x27; does not guard, and runs commands
+                    where CGI is on; 2.4.50&#x27;s fix missed a second encoding (CVE-2021-42013).
+                    <span class="r1">Fix: </span>Upgrade Apache httpd to 2.4.51 or later.
+                    <span class="r1">T1190, CWE-22</span>
+
+<span class="r9">MEDIUM  </span>    21/tcp  <span class="r2">FTP exposed</span><span class="r1">  exposed-ftp</span>
+                    Credentials and files are transferred in cleartext.
+                    <span class="r1">Fix: </span>Move to SFTP or FTPS and disable anonymous logins.
+                    <span class="r1">T1040, CWE-319</span>
+
+<span class="r9">MEDIUM  </span>    21/tcp  <span class="r2">FTP lets anyone log in as anonymous</span><span class="r1">  ftp-anonymous</span>
+                    It took USER anonymous with 230, logged in. Whoever reaches the port can read what it
+                    shares, and on many devices write to it.
+                    <span class="r1">Fix: </span>Turn anonymous logins off (anonymous_enable=NO in vsftpd). If the server is there to
+                    publish files, keep it read-only and give it nothing else.
+                    <span class="r1">T1078.001, CWE-306</span>
+
+<span class="r9">MEDIUM  </span>  8080/tcp  <span class="r2">Git repository downloadable from the web server</span><span class="r1">  http-git-exposed</span>
+                    GET /.git/HEAD answered &quot;ref: refs/heads/main&quot;. Anyone can rebuild the source code and its
+                    whole history from it, with every password or key ever committed.
+                    <span class="r1">Fix: </span>Deny every path under /.git/ on the web server, and deploy without the repository in
+                    the web root.
+                    <span class="r1">T1213.003, CWE-527</span>
+
+<span class="r10">LOW     </span>    21/tcp  <span class="r2">Service refuses to upgrade to TLS</span><span class="r1">  starttls-refused</span>
+                    It declined STARTTLS, so logins and content cross the network in cleartext.
+                    <span class="r1">Fix: </span>Install a certificate and turn on STARTTLS (AUTH TLS on FTP), or serve the
+                    implicit-TLS port instead.
+                    <span class="r1">T1040, CWE-319</span>
+
+<span class="r10">LOW     </span>  8080/tcp  <span class="r2">HTTP served without TLS</span><span class="r1">  http-cleartext</span>
+                    Answered 200 over plain HTTP without redirecting to HTTPS.
+                    <span class="r1">Fix: </span>Redirect every request to HTTPS and enable HSTS.
+                    <span class="r1">T1040, CWE-319</span>
+
+<span class="r10">LOW     </span>  8080/tcp  <span class="r2">Missing HTTP security headers</span><span class="r1">  http-missing-headers</span>
+                    Not set: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options.
+                    <span class="r1">Fix: </span>Set them at the web server or in the application.
+                    <span class="r1">CWE-693</span>
+
+<span class="r1">INFO    </span>  8080/tcp  <span class="r2">Web server discloses its version</span><span class="r1">  http-version-disclosure</span>
+                    Server: Apache/2.4.49 (Unix)
+                    <span class="r1">Fix: </span>Strip version details from response headers.
+                    <span class="r1">T1592.002, CWE-200</span>
+
+<span class="r2">Attack path: 9 of 14 ATT&amp;CK tactics, </span><span class="r3">reconnaissance → initial access → execution → persistence → privilege </span>
+<span class="r3">escalation → defense evasion → credential access → discovery → collection</span>
+<span class="r2">TACTIC                WORST     TECHNIQUES</span>
+Reconnaissance        <span class="r1">INFO    </span>  <span class="r1">T1592.002 Gather Victim Host Information: Software</span>
+Initial Access        <span class="r5">CRITICAL</span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts, T1190 Exploit Public-Facing</span>
+                                <span class="r1">Application ×3</span>
+Execution             <span class="r6">HIGH    </span>  <span class="r1">T1610 Deploy Container</span>
+Persistence           <span class="r9">MEDIUM  </span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts</span>
+Privilege Escalation  <span class="r9">MEDIUM  </span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts</span>
+Defense Evasion       <span class="r6">HIGH    </span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts, T1610 Deploy Container</span>
+Credential Access     <span class="r6">HIGH    </span>  <span class="r1">T1040 Network Sniffing ×4, T1552.001 Unsecured Credentials: Credentials In</span>
+                                <span class="r1">Files</span>
+Discovery             <span class="r6">HIGH    </span>  <span class="r1">T1040 Network Sniffing ×4</span>
+Collection            <span class="r9">MEDIUM  </span>  <span class="r1">T1213.003 Data from Information Repositories: Code Repositories</span>
+</code></pre>
+</body>
+</html>

@@ -380,6 +380,9 @@ main { position: relative; }
 .card-link { font: 600 0.88rem var(--sans); color: var(--text); text-decoration: none; }
 .card-link::after { content: ""; position: absolute; inset: 0; }
 .card-link:hover { color: var(--c1); }
+/* a second link in a card sits above the first one's whole-card hit area */
+.card-alt { position: relative; z-index: 1; margin-left: 20px; font: 600 0.88rem var(--sans); color: var(--text); text-decoration: none; }
+.card-alt:hover { color: var(--c1); }
 
 /* about */
 .about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
