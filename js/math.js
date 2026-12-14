@@ -33,33 +33,51 @@ export function paletteColor(name, t) {
 // Escape when |z|^2 passes this. Far beyond 4, so the smooth colouring has no seams.
 export const BAILOUT = 1e6;
 
+// Every formula is z -> f(z) + c from z = 0, where f squares z = x + iy and then may fold it:
+// `fold` takes |x^2 - y^2| for the real part, and `imag` says how the imaginary part is made.
+const XY = 0; // 2xy, as z^2 has it
+const ABS_XY = 1; // 2|xy|, the Burning Ship's fold
+const NEG_XY = 2; // -2xy, the Tricorn (z-bar squared)
+const X_ABS_Y = 3; // -2x|y|, the perpendicular ship
+
+// Flipped formulas are drawn with the imaginary axis pointing down, so the ships sail upright.
 export const FORMULAS = {
-  mandelbrot: { label: 'Mandelbrot', home: { re: -0.6, im: 0, width: 3.6 }, flip: 1 },
-  // The ship is drawn with the imaginary axis pointing down, so it sails upright.
-  ship: { label: 'Burning Ship', home: { re: -0.45, im: -0.5, width: 3.6 }, flip: -1 },
+  mandelbrot: { label: 'Mandelbrot', home: { re: -0.6, im: 0, width: 3.6 }, flip: 1, fold: false, imag: XY },
+  ship: { label: 'Burning Ship', home: { re: -0.45, im: -0.5, width: 3.6 }, flip: -1, fold: false, imag: ABS_XY },
+  celtic: { label: 'Celtic', home: { re: -0.84, im: 0, width: 5.3 }, flip: 1, fold: true, imag: XY },
+  buffalo: { label: 'Buffalo', home: { re: -0.82, im: -0.62, width: 4.4 }, flip: -1, fold: true, imag: ABS_XY },
+  perp: { label: 'Perpendicular Ship', home: { re: -0.5, im: 0.1, width: 4.4 }, flip: 1, fold: false, imag: X_ABS_Y },
+  tricorn: { label: 'Tricorn', home: { re: -0.5, im: 0, width: 5.4 }, flip: 1, fold: false, imag: NEG_XY },
 };
 
-/** |c + d| - |c|, without losing d to rounding when c is much bigger (for the ship's abs()). */
+/** |c + d| - |c|, without losing d to rounding when c is much bigger (for the folds' abs()). */
 export function diffabs(c, d) {
   const cd = c + d;
   if (c >= 0) return cd >= 0 ? d : -d - 2 * c;
   return cd > 0 ? d + 2 * c : -d;
 }
 
+/** One step z -> f(z) + c of a formula, in doubles, as [x, y]. */
+function step(x, y, cre, cim, { fold, imag }) {
+  const re = x * x - y * y;
+  const im = imag === ABS_XY ? 2 * Math.abs(x * y) : imag === NEG_XY ? -2 * x * y : imag === X_ABS_Y ? -2 * x * Math.abs(y) : 2 * x * y;
+  return [(fold ? Math.abs(re) : re) + cre, im + cim];
+}
+
 /**
  * Reference orbit Z_0 = 0, Z_k+1 = f(Z_k) + C at the view centre, in doubles.
- * Stops after maxIter steps or once |Z|^2 passes BAILOUT. Returns [re0, im0, re1, im1, ...].
+ * Stops after maxIter steps or once |Z|^2 passes BAILOUT. Returns [re0, im0, q0, re1, im1, q1, ...]
+ * with q = re^2 - im^2 for the folds, worked out here in doubles: the GPU's float32 re and im
+ * would lose it to cancellation near re = ±im, which is exactly where the fold needs it.
  */
 export function referenceOrbit(cre, cim, maxIter, formula = 'mandelbrot') {
-  const ship = formula === 'ship';
-  const out = [0, 0];
+  const f = FORMULAS[formula];
+  const out = [0, 0, 0];
   let x = 0;
   let y = 0;
   for (let k = 0; k < maxIter; k++) {
-    const nx = x * x - y * y + cre;
-    y = (ship ? 2 * Math.abs(x * y) : 2 * x * y) + cim;
-    x = nx;
-    out.push(x, y);
+    [x, y] = step(x, y, cre, cim, f);
+    out.push(x, y, x * x - y * y);
     if (x * x + y * y > BAILOUT) break;
   }
   return Float64Array.from(out);
@@ -75,20 +93,28 @@ export const smoothIter = (i, r2) => i + 1 - Math.log2(0.5 * Math.log(r2));
  * usual glitch detection. Returns the smooth iteration count, or -1 if it never escaped.
  */
 export function perturb(orbit, dcre, dcim, maxIter, formula = 'mandelbrot') {
-  const ship = formula === 'ship';
-  const len = orbit.length / 2;
+  const { fold, imag } = FORMULAS[formula];
+  const len = orbit.length / 3;
   let dx = 0;
   let dy = 0;
   let m = 0;
   for (let i = 0; i < maxIter; i++) {
-    const X = orbit[2 * m];
-    const Y = orbit[2 * m + 1];
-    const nx = (2 * X + dx) * dx - (2 * Y + dy) * dy + dcre;
-    dy = (ship ? 2 * diffabs(X * Y, X * dy + Y * dx + dx * dy) : 2 * (X * dy + Y * dx + dx * dy)) + dcim;
-    dx = nx;
+    const X = orbit[3 * m];
+    const Y = orbit[3 * m + 1];
+    const t = (2 * X + dx) * dx - (2 * Y + dy) * dy; // how x^2 - y^2 moves
+    const cross = X * dy + Y * dx + dx * dy; // how xy moves
+    let ny = 2 * cross;
+    if (imag === ABS_XY) ny = 2 * diffabs(X * Y, cross);
+    else if (imag === NEG_XY) ny = -ny;
+    else if (imag === X_ABS_Y) {
+      const D = diffabs(Y, dy); // how |y| moves
+      ny = -2 * (X * D + dx * (Math.abs(Y) + D));
+    }
+    dx = (fold ? diffabs(orbit[3 * m + 2], t) : t) + dcre;
+    dy = ny + dcim;
     m++;
-    const zx = orbit[2 * m] + dx;
-    const zy = orbit[2 * m + 1] + dy;
+    const zx = orbit[3 * m] + dx;
+    const zy = orbit[3 * m + 1] + dy;
     const r2 = zx * zx + zy * zy;
     if (r2 > BAILOUT) return smoothIter(i, r2);
     if (r2 < dx * dx + dy * dy || m >= len - 1) {
@@ -102,13 +128,11 @@ export function perturb(orbit, dcre, dcim, maxIter, formula = 'mandelbrot') {
 
 /** Plain iteration of C in doubles: the slow, obvious version, for checking perturb(). */
 export function direct(cre, cim, maxIter, formula = 'mandelbrot') {
-  const ship = formula === 'ship';
+  const f = FORMULAS[formula];
   let x = 0;
   let y = 0;
   for (let i = 0; i < maxIter; i++) {
-    const nx = x * x - y * y + cre;
-    y = (ship ? 2 * Math.abs(x * y) : 2 * x * y) + cim;
-    x = nx;
+    [x, y] = step(x, y, cre, cim, f);
     const r2 = x * x + y * y;
     if (r2 > BAILOUT) return smoothIter(i, r2);
   }
@@ -124,6 +148,7 @@ export function iterationsFor(width) {
 // Where the autopilot dives. The spiral and junction centres are Misiurewicz points,
 // which look alike at every depth; the rest stop where the picture is best.
 // Doubles run out of digits near widths of 1e-13, so no dive goes deeper than that.
+// The ship's relatives keep small copies of themselves on the antenna, left of -1.75.
 export const DIVES = [
   { name: 'Seahorse Valley', re: -0.7436438870371587, im: 0.13182590420531197, width: 4e-12, palette: 'ocean' },
   { name: 'Double spiral', re: -0.7756837680090538, im: 0.1364673682946901, width: 4e-12, palette: 'electric' },
@@ -132,6 +157,8 @@ export const DIVES = [
   { name: 'Quad junction', re: 0.36636298342276435, im: 0.59153377326144518, width: 4e-12, palette: 'aurora' },
   { name: 'A mini Mandelbrot', re: -1.7548776662466927, im: 0, width: 0.04, palette: 'lava' },
   { name: 'Burning Ship', formula: 'ship', re: -1.7626, im: -0.012, width: 0.075, palette: 'sunset' },
+  { name: 'A small Celtic', formula: 'celtic', re: -1.7548776662466927, im: 0, width: 0.085, palette: 'vapor' },
+  { name: 'A small Perpendicular Ship', formula: 'perp', re: -1.9407998065294848, im: 0, width: 0.004, palette: 'neon' },
 ];
 
 /**

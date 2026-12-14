@@ -8,8 +8,8 @@ The undersleep game that used to live here moved into the mandelbrot explorer, w
 
 ## What's on the page
 
-- **A live deep zoom.** The background dives on its own through seven famous places (Seahorse Valley, a double spiral, the Feigenbaum point, a mini Mandelbrot, the Burning Ship and more) to about 10<sup>12</sup>×, with the 15 colour schemes from the terminal explorer.
-- **Explore mode.** Drag to move, scroll or pinch to zoom, double-click to dive, `space` for the autopilot, `a` for ASCII, `p` for the next palette, `f` to switch to the Burning Ship, `r` to reset, `Esc` to leave. The address bar keeps a `#view=` link to wherever you are, so a view can be shared.
+- **A live deep zoom.** The background dives on its own through nine famous places (Seahorse Valley, a double spiral, the Feigenbaum point, a mini Mandelbrot, the Burning Ship, small copies of the Celtic and the Perpendicular Ship, and more) to about 10<sup>12</sup>×, with the 15 colour schemes from the terminal explorer.
+- **Explore mode.** Drag to move, scroll or pinch to zoom, double-click to dive, `space` for the autopilot, `a` for ASCII, `p` for the next palette, `f` for the next formula (Mandelbrot, Burning Ship, Celtic, Buffalo, Perpendicular Ship, Tricorn), `r` to reset, `Esc` to leave. The address bar keeps a `#view=` link to wherever you are, so a view can be shared.
 - **ASCII mode.** The same view drawn as coloured characters, ranked like the terminal explorer ranks them.
 - **A terminal window** playing frames recorded from the real program, including a dive 10<sup>28</sup>× deep and the 3D Mandelbulb.
 - **undersleep's preview**, which only plays when asked, because it flashes.
@@ -22,7 +22,7 @@ Plain float32 maths on a GPU turns to mush near 10<sup>5</sup>×. Instead, the p
 d(n+1) = 2·Z(n)·d(n) + d(n)² + dc
 ```
 
-When the full value `Z + d` gets smaller than `d`, or the reference runs out, the pixel carries on from `d = Z + d` at the start of the orbit (rebasing). That replaces the usual glitch detection, and it lets the reference escape early. The Burning Ship's `abs()` folds are perturbed exactly with `diffabs`. Filaments thinner than a pixel stay visible thanks to a distance estimate from the derivative `dz/dc`. The render resolution drops when frames get slow and recovers when there's room.
+When the full value `Z + d` gets smaller than `d`, or the reference runs out, the pixel carries on from `d = Z + d` at the start of the orbit (rebasing). That replaces the usual glitch detection, and it lets the reference escape early. The Burning Ship and its relatives fold `z²` with `abs()`: `|xy|`, `|x² − y²|` or `x|y|`. Each fold is perturbed exactly with `diffabs(c, d) = |c + d| − |c|`, worked out without cancellation. For `|x² − y²|` the orbit texture carries `x² − y²` as a third channel, computed in doubles, because float32 copies of `x` and `y` would lose it exactly where the fold needs it. Filaments thinner than a pixel stay visible on the Mandelbrot thanks to a distance estimate from the derivative `dz/dc`. The render resolution drops when frames get slow and recovers when there's room.
 
 The depth limit is the centre itself: doubles carry about 16 digits, so the page stops near widths of 10<sup>-13</sup>. The terminal explorer gets past that with 1,100-bit BigInt centres.
 

@@ -28,7 +28,7 @@
     </header>
 
     <section class="hero" id="top" aria-label="Introduction">
-      <canvas id="fractal" role="img" aria-label="A live, slowly zooming picture of the Mandelbrot set"></canvas>
+      <canvas id="fractal" role="img" aria-label="A live, slowly zooming picture of the Mandelbrot set and its relatives"></canvas>
       <canvas id="fractal-ascii" aria-hidden="true"></canvas>
       <div class="hero-shade" aria-hidden="true"></div>
 
@@ -49,10 +49,7 @@
           <button type="button" class="chip" id="ascii" aria-pressed="false" title="ASCII mode (a)">ASCII</button>
           <label class="chip select explore-only">
             <span class="visually-hidden">Formula</span>
-            <select id="formula">
-              <option value="mandelbrot">Mandelbrot</option>
-              <option value="ship">Burning Ship</option>
-            </select>
+            <select id="formula"></select>
           </label>
           <label class="chip select">
             <span class="visually-hidden">Colour scheme</span>
@@ -61,7 +58,7 @@
           <button type="button" class="chip explore-only" id="reset" title="Back to the whole set (r)">Reset</button>
           <button type="button" class="chip explore-only" id="close" title="Close (Esc)">Close ✕</button>
         </div>
-        <p class="hint explore-only">Drag to move · scroll or pinch to zoom · double-click to dive · <kbd>space</kbd> autopilot · <kbd>Esc</kbd> to close</p>
+        <p class="hint explore-only">Drag to move · scroll or pinch to zoom · double-click to dive · <kbd>f</kbd> next formula · <kbd>space</kbd> autopilot · <kbd>Esc</kbd> to close</p>
       </div>
     </section>
 
@@ -88,16 +85,16 @@
             <canvas id="term-canvas" role="img" aria-label="A frame rendered by the terminal explorer"></canvas>
             <p class="term-info" id="term-info"></p>
           </div>
-          <figcaption>Real output, recorded straight from the program: a double spiral, a dive 10<sup>28</sup>× deep, the Burning Ship, a Julia set, the Feigenbaum point in braille, the 3D Mandelbulb, Seahorse Valley and the whole set.</figcaption>
+          <figcaption>Real output, recorded straight from the program: a double spiral, a dive 10<sup>28</sup>× deep, the Burning Ship and a ship hidden in its masts 10<sup>20</sup>× down, a Julia set and one of the ship's own, the Feigenbaum point in braille, the 3D Mandelbulb, Seahorse Valley and the whole set.</figcaption>
         </figure>
 
         <ul class="features">
           <li><h3>Arbitrary precision</h3><p>The view centre is a 1,100-bit BigInt. One reference orbit is computed exactly and every other point follows only its tiny difference from it in fast doubles: perturbation theory, with rebasing instead of glitch correction.</p></li>
-          <li><h3>Five formulas and a bulb</h3><p>Mandelbrot, Julia, Burning Ship, Tricorn and Multibrot, plus a raymarched 3D Mandelbulb that spins in text. The Burning Ship's folds are perturbed exactly too.</p></li>
+          <li><h3>Eight formulas and a bulb</h3><p>Mandelbrot, the Burning Ship and its Celtic, Buffalo and Perpendicular cousins, Tricorn, Multibrot, and the Julia sets of all of them, plus a raymarched 3D Mandelbulb that spins in text. Every fold is perturbed exactly, so the ships dive as deep as the Mandelbrot.</p></li>
           <li><h3>Four ways to draw</h3><p>ASCII, edges, blocks and braille. Fifteen colour schemes, colour cycling, a rippling character wave, truecolor or 256 colours, and plain text for pipes.</p></li>
           <li><h3>An autopilot</h3><p>It hunts for the most detailed edge near the centre and dives, and when it hits bottom it starts again somewhere new. Iteration limits grow with depth on their own.</p></li>
           <li><h3>Every core</h3><p>Worker threads share memory, frames you've already moved away from are cancelled mid-render, and it keeps frames under about 30&nbsp;ms while you move.</p></li>
-          <li><h3>19 famous places</h3><p>Including Misiurewicz points found with Newton's method. They look the same at every depth, so you can dive into them forever. Snapshots save as text, ANSI and HTML.</p></li>
+          <li><h3>29 famous places</h3><p>Including Misiurewicz points found with Newton's method. They look the same at every depth, so you can dive into them forever. Snapshots save as text, ANSI and HTML.</p></li>
         </ul>
       </section>
 

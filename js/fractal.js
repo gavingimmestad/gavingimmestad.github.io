@@ -19,7 +19,8 @@ uniform int u_len;
 uniform int u_maxIter;
 uniform vec2 u_res;
 uniform vec2 u_pixel;
-uniform int u_ship;
+uniform int u_fold;
+uniform int u_imag;
 uniform vec3 u_pa;
 uniform vec3 u_pb;
 uniform vec3 u_pc;
@@ -28,7 +29,8 @@ uniform float u_cycle;
 uniform int u_encode;
 out vec4 outColor;
 
-vec2 orbit(int m) { return texelFetch(u_orbit, ivec2(m % ${ORBIT_W}, m / ${ORBIT_W}), 0).xy; }
+// x, y and x^2 - y^2 of the reference at step m
+vec3 orbit(int m) { return texelFetch(u_orbit, ivec2(m % ${ORBIT_W}, m / ${ORBIT_W}), 0).xyz; }
 
 float diffabs(float c, float d) {
   float cd = c + d;
@@ -44,16 +46,24 @@ void main() {
   float r2 = 0.0;
   int i = 0;
   bool escaped = false;
+  bool mandelbrot = u_fold == 0 && u_imag == 0;
   for (; i < u_maxIter; i++) {
-    vec2 Z = orbit(m);
-    vec2 z = Z + d;
+    vec3 Z = orbit(m);
+    vec2 z = Z.xy + d;
     der = 2.0 * vec2(z.x * der.x - z.y * der.y, z.x * der.y + z.y * der.x) + vec2(1.0, 0.0);
+    // the same folds as perturb() in math.js: 1 = 2|xy|, 2 = -2xy, 3 = -2x|y|
     float cross = Z.x * d.y + Z.y * d.x + d.x * d.y;
     float nx = (2.0 * Z.x + d.x) * d.x - (2.0 * Z.y + d.y) * d.y;
-    float ny = u_ship == 1 ? 2.0 * diffabs(Z.x * Z.y, cross) : 2.0 * cross;
-    d = vec2(nx, ny) + dc;
+    float ny = 2.0 * cross;
+    if (u_imag == 1) ny = 2.0 * diffabs(Z.x * Z.y, cross);
+    else if (u_imag == 2) ny = -ny;
+    else if (u_imag == 3) {
+      float D = diffabs(Z.y, d.y);
+      ny = -2.0 * (Z.x * D + d.x * (abs(Z.y) + D));
+    }
+    d = vec2(u_fold == 1 ? diffabs(Z.z, nx) : nx, ny) + dc;
     m++;
-    z = orbit(m) + d;
+    z = orbit(m).xy + d;
     r2 = dot(z, z);
     if (r2 > ${BAILOUT.toFixed(1)}) { escaped = true; break; }
     if (r2 < dot(d, d) || m >= u_len - 1) { d = z; m = 0; }
@@ -70,7 +80,7 @@ void main() {
   }
   float t = u_cycle + sqrt(max(nu, 0.0)) * 0.22;
   vec3 col = clamp(u_pa + u_pb * cos(6.2831853 * (u_pc * t + u_pd)), 0.0, 1.0);
-  if (u_ship == 0) {
+  if (mandelbrot) {
     // distance to the set in pixels: filaments thinner than a pixel still show as dark lines
     float dist = sqrt(r2) * 0.5 * log(r2) / max(length(der), 1e-30);
     float px = dist / abs(u_pixel.x);
@@ -103,7 +113,7 @@ export class FractalRenderer {
     this.program = program;
     gl.useProgram(program);
     this.u = {};
-    for (const name of ['u_orbit', 'u_len', 'u_maxIter', 'u_res', 'u_pixel', 'u_ship', 'u_pa', 'u_pb', 'u_pc', 'u_pd', 'u_cycle', 'u_encode']) {
+    for (const name of ['u_orbit', 'u_len', 'u_maxIter', 'u_res', 'u_pixel', 'u_fold', 'u_imag', 'u_pa', 'u_pb', 'u_pc', 'u_pd', 'u_cycle', 'u_encode']) {
       this.u[name] = gl.getUniformLocation(program, name);
     }
 
@@ -135,13 +145,13 @@ export class FractalRenderer {
     if (key === this.orbitKey) return;
     this.orbitKey = key;
     const orbit = referenceOrbit(view.re, view.im, maxIter, view.formula);
-    const len = orbit.length / 2;
+    const len = orbit.length / 3;
     const rows = Math.ceil(len / ORBIT_W);
-    const data = new Float32Array(ORBIT_W * rows * 2);
+    const data = new Float32Array(ORBIT_W * rows * 3);
     data.set(orbit);
     const gl = this.gl;
     gl.bindTexture(gl.TEXTURE_2D, this.orbitTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG32F, ORBIT_W, rows, 0, gl.RG, gl.FLOAT, data);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, ORBIT_W, rows, 0, gl.RGB, gl.FLOAT, data);
     gl.uniform1i(this.u.u_len, len);
   }
 
@@ -151,7 +161,9 @@ export class FractalRenderer {
     gl.useProgram(this.program);
     this.setOrbit(view, maxIter);
     gl.uniform1i(this.u.u_maxIter, maxIter);
-    gl.uniform1i(this.u.u_ship, view.formula === 'ship' ? 1 : 0);
+    const f = FORMULAS[view.formula] ?? FORMULAS.mandelbrot;
+    gl.uniform1i(this.u.u_fold, f.fold ? 1 : 0);
+    gl.uniform1i(this.u.u_imag, f.imag);
     gl.uniform3fv(this.u.u_pa, p.a);
     gl.uniform3fv(this.u.u_pb, p.b);
     gl.uniform3fv(this.u.u_pc, p.c);

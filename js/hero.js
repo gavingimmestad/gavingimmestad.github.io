@@ -3,6 +3,8 @@
 import { FractalRenderer, paintAscii } from './fractal.js';
 import { DIVES, FORMULAS, PALETTE_NAMES, RAMPS, formatZoom, iterationsFor } from './math.js';
 
+const FORMULA_NAMES = Object.keys(FORMULAS);
+
 const RATE = 0.9; // average doublings of zoom per second during a dive
 const HOLD = 4; // seconds at the bottom of a dive before the next one
 const FADE = 700; // ms, matches the CSS opacity transition
@@ -33,6 +35,7 @@ export function startHero(hero) {
     return;
   }
   for (const name of PALETTE_NAMES) paletteSelect.add(new Option(name, name));
+  for (const [name, f] of Object.entries(FORMULAS)) formulaSelect.add(new Option(f.label, name));
 
   const state = {
     view: reduceMotion ? { ...STILL } : { ...FORMULAS.mandelbrot.home, formula: 'mandelbrot', palette: DIVES[0].palette },
@@ -61,14 +64,16 @@ export function startHero(hero) {
     return { dive, formula, home, doublings, start: now, duration: doublings / RATE };
   }
 
-  /** Zoom about the target with an ease in and out, as if the target were pinned to the screen. */
+  /** Zoom in on the target with an ease in and out, drifting it to the middle by the end. */
   function planView(plan, now) {
     const t = Math.min(1, (now - plan.start) / 1000 / plan.duration);
-    const k = 2 ** (-plan.doublings * t * t * (3 - 2 * t));
+    const e = t * t * (3 - 2 * t);
+    const k = 2 ** (-plan.doublings * e);
     const { dive, home } = plan;
+    // k alone would pin the target where it sat at the start: far off-centre for the antenna's copies
     return {
-      re: dive.re + (home.re - dive.re) * k,
-      im: dive.im + (home.im - dive.im) * k,
+      re: dive.re + (home.re - dive.re) * k * (1 - e),
+      im: dive.im + (home.im - dive.im) * k * (1 - e),
       width: home.width * k,
       formula: plan.formula,
       palette: state.userPalette ?? dive.palette,
@@ -199,7 +204,7 @@ export function startHero(hero) {
       case 'a': toggleAscii(); break;
       case 'r': goHome(); break;
       case 'p': pickPalette(PALETTE_NAMES[(PALETTE_NAMES.indexOf(state.view.palette) + 1) % PALETTE_NAMES.length]); break;
-      case 'f': goHome(state.view.formula === 'ship' ? 'mandelbrot' : 'ship'); break;
+      case 'f': goHome(FORMULA_NAMES[(FORMULA_NAMES.indexOf(state.view.formula) + 1) % FORMULA_NAMES.length]); break;
       case '+': case '=': animateZoom(r.width / 2, r.height / 2, 0.5); break;
       case '-': case '_': animateZoom(r.width / 2, r.height / 2, 2); break;
       case 'ArrowLeft': setAutopilot(false); panBy(step, 0); break;
