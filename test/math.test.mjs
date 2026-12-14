@@ -168,6 +168,7 @@ test('ranks spread escape times evenly and leave the inside alone', () => {
   assert.deepEqual([...ranks([900, -1, 3, 40, 2000])].map((v) => Math.round(v * 1000) / 1000), [0.667, -1, 0, 0.333, 1]);
   assert.deepEqual([...ranks([-1, -1])], [-1, -1]);
   assert.deepEqual([...ranks([7])], [1]);
+  assert.deepEqual([...ranks([5, 9, 5])], [0, 1, 0], 'equal times share a rank');
 });
 
 test('zoom reads like a person would write it', () => {

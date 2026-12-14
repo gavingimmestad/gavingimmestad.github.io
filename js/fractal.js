@@ -19,6 +19,7 @@ uniform int u_len;
 uniform int u_maxIter;
 uniform vec2 u_res;
 uniform vec2 u_pixel;
+uniform vec2 u_center;
 uniform int u_fold;
 uniform int u_imag;
 uniform vec3 u_pa;
@@ -30,7 +31,8 @@ uniform int u_encode;
 out vec4 outColor;
 
 // x, y and x^2 - y^2 of the reference at step m
-vec3 orbit(int m) { return texelFetch(u_orbit, ivec2(m % ${ORBIT_W}, m / ${ORBIT_W}), 0).xyz; }
+// shifts, not % and /: integer division is slow on GPUs, and m is never negative
+vec3 orbit(int m) { return texelFetch(u_orbit, ivec2(m & ${ORBIT_W - 1}, m >> ${Math.log2(ORBIT_W)}), 0).xyz; }
 
 float diffabs(float c, float d) {
   float cd = c + d;
@@ -47,10 +49,20 @@ void main() {
   int i = 0;
   bool escaped = false;
   bool mandelbrot = u_fold == 0 && u_imag == 0;
-  for (; i < u_maxIter; i++) {
-    vec3 Z = orbit(m);
-    vec2 z = Z.xy + d;
-    der = 2.0 * vec2(z.x * der.x - z.y * der.y, z.x * der.y + z.y * der.x) + vec2(1.0, 0.0);
+  int limit = u_maxIter;
+  if (mandelbrot && u_res.x * u_pixel.x > 1e-3) {
+    // the main cardioid and the period-2 bulb are in the set: no need to iterate them.
+    // Only while float32 can still place c, so only zoomed out.
+    vec2 c = u_center + dc;
+    float x = c.x - 0.25, q = x * x + c.y * c.y;
+    if (q * (q + x) <= 0.25 * c.y * c.y || (c.x + 1.0) * (c.x + 1.0) + c.y * c.y <= 0.0625) limit = 0;
+  }
+  vec3 Z = vec3(0.0); // orbit(0): one texture read per step, carried over to the next
+  for (; i < limit; i++) {
+    if (mandelbrot) { // only the Mandelbrot's shading uses dz/dc
+      vec2 z = Z.xy + d;
+      der = 2.0 * vec2(z.x * der.x - z.y * der.y, z.x * der.y + z.y * der.x) + vec2(1.0, 0.0);
+    }
     // the same folds as perturb() in math.js: 1 = 2|xy|, 2 = -2xy, 3 = -2x|y|
     float cross = Z.x * d.y + Z.y * d.x + d.x * d.y;
     float nx = (2.0 * Z.x + d.x) * d.x - (2.0 * Z.y + d.y) * d.y;
@@ -63,10 +75,11 @@ void main() {
     }
     d = vec2(u_fold == 1 ? diffabs(Z.z, nx) : nx, ny) + dc;
     m++;
-    z = orbit(m).xy + d;
+    Z = orbit(m);
+    vec2 z = Z.xy + d;
     r2 = dot(z, z);
     if (r2 > ${BAILOUT.toFixed(1)}) { escaped = true; break; }
-    if (r2 < dot(d, d) || m >= u_len - 1) { d = z; m = 0; }
+    if (r2 < dot(d, d) || m >= u_len - 1) { d = z; m = 0; Z = vec3(0.0); }
   }
   if (!escaped) {
     outColor = u_encode == 1 ? vec4(0.0, 0.0, 1.0, 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
@@ -113,7 +126,7 @@ export class FractalRenderer {
     this.program = program;
     gl.useProgram(program);
     this.u = {};
-    for (const name of ['u_orbit', 'u_len', 'u_maxIter', 'u_res', 'u_pixel', 'u_fold', 'u_imag', 'u_pa', 'u_pb', 'u_pc', 'u_pd', 'u_cycle', 'u_encode']) {
+    for (const name of ['u_orbit', 'u_len', 'u_maxIter', 'u_res', 'u_pixel', 'u_center', 'u_fold', 'u_imag', 'u_pa', 'u_pb', 'u_pc', 'u_pd', 'u_cycle', 'u_encode']) {
       this.u[name] = gl.getUniformLocation(program, name);
     }
 
@@ -161,6 +174,7 @@ export class FractalRenderer {
     gl.useProgram(this.program);
     this.setOrbit(view, maxIter);
     gl.uniform1i(this.u.u_maxIter, maxIter);
+    gl.uniform2f(this.u.u_center, view.re, view.im);
     const f = FORMULAS[view.formula] ?? FORMULAS.mandelbrot;
     gl.uniform1i(this.u.u_fold, f.fold ? 1 : 0);
     gl.uniform1i(this.u.u_imag, f.imag);
@@ -185,7 +199,12 @@ export class FractalRenderer {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  /** Escape times on a cols x rows grid of character cells (aspect = cell height / width). */
+  /**
+   * Escape times on a cols x rows grid of character cells (aspect = cell height / width).
+   * The grid is read back asynchronously so the page never waits on the GPU: this returns the
+   * newest finished grid (a few frames behind, or null at first). Up to three grids are in flight,
+   * because Chrome only reports a finished one a frame or more late; `pending` lists them.
+   */
   encode(view, maxIter, cols, rows, aspect) {
     const gl = this.gl;
     if (this.gridSize[0] !== cols || this.gridSize[1] !== rows) {
@@ -200,28 +219,62 @@ export class FractalRenderer {
       this.gridSize = [cols, rows];
       this.gridData = new Uint8Array(cols * rows * 4);
       gl.bindTexture(gl.TEXTURE_2D, this.orbitTex);
-    }
-    this.setCommon(view, maxIter, 0);
-    const flip = FORMULAS[view.formula]?.flip ?? 1;
-    const cell = view.width / cols;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.gridFbo);
-    gl.viewport(0, 0, cols, rows);
-    gl.uniform2f(this.u.u_res, cols, rows);
-    gl.uniform2f(this.u.u_pixel, cell, flip * cell * aspect);
-    gl.uniform1i(this.u.u_encode, 1);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, this.gridData);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    // rows come back bottom-up; turn each cell into a smooth iteration count, or -1 inside
-    const out = new Float32Array(cols * rows);
-    for (let y = 0; y < rows; y++) {
-      for (let x = 0; x < cols; x++) {
-        const k = ((rows - 1 - y) * cols + x) * 4;
-        const g = this.gridData;
-        out[y * cols + x] = g[k + 2] > 127 ? -1 : ((g[k] * 256 + g[k + 1]) / 65535) * maxIter;
+      this.pbos ??= [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
+      for (const b of this.pbos) {
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
+        gl.bufferData(gl.PIXEL_PACK_BUFFER, cols * rows * 4, gl.STREAM_READ);
       }
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      for (const p of this.pending ?? []) gl.deleteSync(p.fence);
+      this.pending = [];
+      this.free = [...this.pbos];
+      this.grid = null;
+      this.gridKey = '';
     }
-    return out;
+    let done = null; // the newest finished grid; finished ones come back in order
+    while (this.pending.length && gl.clientWaitSync(this.pending[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) {
+      if (done) this.free.push(done.pbo);
+      done = this.pending.shift();
+      gl.deleteSync(done.fence);
+    }
+    if (done) {
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, done.pbo);
+      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.gridData);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      this.free.push(done.pbo);
+      // rows come back bottom-up; turn each cell into a smooth iteration count, or -1 inside
+      const { maxIter: it } = done;
+      const g = this.gridData;
+      const out = new Float32Array(cols * rows);
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          const k = ((rows - 1 - y) * cols + x) * 4;
+          out[y * cols + x] = g[k + 2] > 127 ? -1 : ((g[k] * 256 + g[k + 1]) / 65535) * it;
+        }
+      }
+      this.grid = out;
+    }
+    const key = `${view.re},${view.im},${view.width},${view.formula},${maxIter},${aspect}`;
+    if (key !== this.gridKey && this.free.length) {
+      this.gridKey = key;
+      this.setCommon(view, maxIter, 0);
+      const flip = FORMULAS[view.formula]?.flip ?? 1;
+      const cell = view.width / cols;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.gridFbo);
+      gl.viewport(0, 0, cols, rows);
+      gl.uniform2f(this.u.u_res, cols, rows);
+      gl.uniform2f(this.u.u_pixel, cell, flip * cell * aspect);
+      gl.uniform1i(this.u.u_encode, 1);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      const pbo = this.free.pop();
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
+      gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      this.pending.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), maxIter, pbo });
+      gl.flush();
+    }
+    return this.grid;
   }
 }
 
@@ -245,6 +298,8 @@ export function paintAscii(ctx, values, cols, rows, cellW, cellH, palette, ramp,
   }
   const px = scratch.img.data;
   const N = ramp.length;
+  const lut = new Float32Array(256 * 3); // the palette once per frame, not once per cell
+  for (let k = 0; k < 256; k++) lut.set(paletteColor(palette, k / 255 + cycle), k * 3);
   const lines = [];
   for (let y = 0; y < rows; y++) {
     let line = '';
@@ -257,10 +312,10 @@ export function paintAscii(ctx, values, cols, rows, cellW, cellH, palette, ramp,
       }
       line += ramp[Math.min(N - 1, Math.floor(b * N))];
       const gain = 255 * (0.35 + 0.65 * b);
-      const [r, g, bl] = paletteColor(palette, b + cycle);
-      px[i * 4] = r * gain;
-      px[i * 4 + 1] = g * gain;
-      px[i * 4 + 2] = bl * gain;
+      const c = Math.round(b * 255) * 3;
+      px[i * 4] = lut[c] * gain;
+      px[i * 4 + 1] = lut[c + 1] * gain;
+      px[i * 4 + 2] = lut[c + 2] * gain;
       px[i * 4 + 3] = 255;
     }
     lines.push(line);

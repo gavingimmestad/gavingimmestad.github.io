@@ -167,12 +167,25 @@ export const DIVES = [
  * (histogram equalisation), as the terminal explorer does.
  */
 export function ranks(values) {
-  const order = [];
-  for (let i = 0; i < values.length; i++) if (values[i] >= 0) order.push(i);
-  order.sort((a, b) => values[a] - values[b]);
-  const out = new Float32Array(values.length).fill(-1);
-  const m = order.length;
-  for (let r = 0; r < m; r++) out[order[r]] = m > 1 ? r / (m - 1) : 1;
+  // a native numeric sort and a binary search per cell: a comparator sort was a third of an ASCII frame
+  const sorted = Float64Array.from(values).filter((v) => v >= 0).sort();
+  const m = sorted.length;
+  const out = new Float32Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    const v = values[i];
+    if (!(v >= 0)) {
+      out[i] = -1;
+      continue;
+    }
+    let lo = 0;
+    let hi = m - 1;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (sorted[mid] < v) lo = mid + 1;
+      else hi = mid;
+    }
+    out[i] = m > 1 ? lo / (m - 1) : 1; // equal times share the lowest of their ranks
+  }
   return out;
 }
 

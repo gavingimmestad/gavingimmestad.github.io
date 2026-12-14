@@ -43,7 +43,7 @@ export function startHero(hero) {
     autopilot: !reduceMotion,
     plan: null,
     fading: false,
-    ascii: false,
+    ascii: true, // the default look: coloured characters, like the terminal explorer
     exploring: false,
     userPalette: null,
     zoomAnim: null,
@@ -278,6 +278,8 @@ export function startHero(hero) {
   $('#reset').addEventListener('click', () => goHome());
   autopilotButton.addEventListener('click', () => setAutopilot(!state.autopilot));
   asciiButton.addEventListener('click', toggleAscii);
+  hero.classList.toggle('ascii', state.ascii);
+  asciiButton.setAttribute('aria-pressed', String(state.ascii));
   paletteSelect.addEventListener('change', () => pickPalette(paletteSelect.value));
   formulaSelect.addEventListener('change', () => goHome(formulaSelect.value));
   autopilotButton.setAttribute('aria-pressed', String(state.autopilot));
@@ -297,6 +299,8 @@ export function startHero(hero) {
       asciiCanvas.height = H;
     }
     const values = renderer.encode(v, maxIter, cols, rows, CELL_H / CELL_W);
+    if (renderer.pending.length) state.dirty = true; // come back until the GPU's answers are in
+    if (!values) return;
     actx.setTransform(dpr, 0, 0, dpr, ((r.width - cols * CELL_W) / 2) * dpr, ((r.height - rows * CELL_H) / 2) * dpr);
     // size the font so one character advances exactly one cell, whatever monospace font we get
     actx.font = `16px ${MONO}`;
