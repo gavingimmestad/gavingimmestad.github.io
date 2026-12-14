@@ -1,8 +1,8 @@
-# undersleep
+# gavingimmestad.github.io
 
 The source of a personal site: a live deep zoom into the Mandelbrot set on your GPU, real output from a terminal fractal explorer, and a few finance and terminal projects.
 
-**Live: https://gavingimmestad.github.io/undersleep/**
+**Live: https://gavingimmestad.github.io/**
 
 The undersleep game that used to live here moved into the mandelbrot explorer, where it has its own spot on the menu.
 
