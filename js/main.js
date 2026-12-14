@@ -1,3 +1,4 @@
+import { startFinance } from './finance.js';
 import { startHero } from './hero.js';
 import { startTerminal } from './terminal.js';
 
@@ -5,6 +6,7 @@ document.documentElement.classList.add('js');
 
 startHero(document.querySelector('.hero'));
 startTerminal(document.getElementById('terminal'));
+startFinance(document.getElementById('banking'));
 
 // The nav gets a backdrop once the page has scrolled off the hero's top edge.
 const nav = document.getElementById('nav');
@@ -13,7 +15,7 @@ window.addEventListener('scroll', onScroll, { passive: true });
 onScroll();
 
 // Sections fade up as they arrive.
-const revealed = document.querySelectorAll('.section-head, .terminal, .features li, .gif-frame, .cards li, .about-body');
+const revealed = document.querySelectorAll('.section-head, .terminal, .features li, .gif-frame, .fin, .cards li, .about-body');
 const observer = new IntersectionObserver(
   (entries) => {
     for (const entry of entries) {

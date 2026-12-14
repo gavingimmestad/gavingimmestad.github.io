@@ -22,6 +22,7 @@
       <nav aria-label="Sections">
         <a href="#mandelbrot">mandelbrot</a>
         <a href="#undersleep">undersleep</a>
+        <a href="#banking">banking</a>
         <a href="#projects">projects</a>
         <a href="#about">about</a>
       </nav>
@@ -108,6 +109,76 @@
         <div class="gif-frame">
           <img id="gif" src="undersleep-poster.png" data-gif="undersleep.gif" width="630" height="392" alt="undersleep: dark ASCII rooms in red, blue and green, with the words 'press.' and 'it kept that one.'" />
           <button type="button" class="btn primary play" id="gif-play">Play the preview (flashing)</button>
+        </div>
+      </section>
+
+      <section class="section" id="banking" aria-labelledby="banking-title">
+        <div class="section-head">
+          <p class="eyebrow">Banking risk · Python · NumPy · open source</p>
+          <h2 id="banking-title">Stress-testing a bank</h2>
+          <p class="lede"><strong>bank-alm</strong> and <strong>credit-risk</strong> measure the two big risks on a bank's balance sheet, rates and credit, the way banks and their regulators do. Every number below is their real output, run on a made-up bank and a made-up loan book.</p>
+        </div>
+
+        <div class="fin" id="rates">
+          <div class="fin-head">
+            <h3>Rates: what a shock does to equity</h3>
+            <p>Basel's six standard rate shocks, applied to a $1.2 billion bank that funds 30-year mortgages with deposits. When rates rise, its loans lose value much faster than its funding. Supervisors treat a bank as an outlier if any shock costs it more than 15% of its Tier 1 capital. Pick a shock:</p>
+          </div>
+          <div class="fin-controls" aria-label="Basel shock scenario"></div>
+          <div class="tiles" aria-live="polite">
+            <div class="tile"><p class="label">Equity value change</p><p class="value" data-tile="eve"></p></div>
+            <div class="tile"><p class="label">Share of Tier 1 capital</p><p class="value" data-tile="share"></p></div>
+            <div class="tile"><p class="label">15% outlier test</p><p class="value status" data-tile="test"></p></div>
+          </div>
+          <div class="fin-charts two">
+            <figure class="chart curve">
+              <figcaption>Zero curve, today and after <span class="shock-name"></span></figcaption>
+              <ul class="legend"><li><span class="key" style="--c: #9b7bff"></span>today</li><li><span class="key" style="--c: #22a9d0"></span>after the shock</li></ul>
+              <svg tabindex="0" aria-label="The zero curve from 0 to 30 years, today and after the chosen shock. Arrow keys read it; the numbers are in the table below."></svg>
+              <div class="tip" hidden></div>
+            </figure>
+            <figure class="chart eve">
+              <figcaption>Change in economic value of equity, as a share of Tier 1 capital. Bars are buttons.</figcaption>
+              <svg aria-label="Change in equity value for each of the six shocks"></svg>
+              <div class="tip" hidden></div>
+            </figure>
+          </div>
+          <p class="fin-error" hidden>The numbers didn't load. They are in finance.json in the site's repository.</p>
+          <details class="fin-table">
+            <summary>Show the numbers</summary>
+            <table><thead><tr><th>Shock</th><th>Equity value</th><th>Of Tier 1</th><th>Test</th></tr></thead><tbody></tbody></table>
+          </details>
+          <a class="fin-link" href="https://github.com/gavingimmestad/bank-alm">bank-alm on GitHub <span aria-hidden="true">→</span></a>
+        </div>
+
+        <div class="fin" id="credit">
+          <div class="fin-head">
+            <h3>Credit: how bad a bad year gets</h3>
+            <p>400,000 simulated years of defaults across 159 loans in eight sectors. Basel's capital formula assumes the whole economy is one factor and the bank has very many small loans. The simulation drops both assumptions. The violet line is the formula's world, before its maturity adjustment. Slide to see how much it matters whether sectors sink together.</p>
+          </div>
+          <label class="fin-slider">How much sectors move together
+            <span class="ends">apart</span><input type="range" min="0" max="4" step="1" value="2" /><span class="ends">in lockstep</span>
+            <output>0.50</output>
+          </label>
+          <div class="tiles" aria-live="polite">
+            <div class="tile"><p class="label">1-in-1,000-year loss (99.9% VaR)</p><p class="value" data-tile="var"></p></div>
+            <div class="tile"><p class="label">Economic capital (VaR less expected loss)</p><p class="value" data-tile="capital"></p></div>
+            <div class="tile"><p class="label">Against the formula's capital</p><p class="value" data-tile="versus"></p></div>
+          </div>
+          <div class="fin-charts">
+            <figure class="chart tail">
+              <figcaption>Loss in a bad year against how rare that year is</figcaption>
+              <ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>simulated loan book</li><li><span class="key" style="--c: #9b7bff"></span>the formula's world</li></ul>
+              <svg tabindex="0" aria-label="Loss against return period, from once in 2 years to once in 10,000 years. Arrow keys read it; the numbers are in the table below."></svg>
+              <div class="tip" hidden></div>
+            </figure>
+          </div>
+          <p class="fin-error" hidden>The numbers didn't load. They are in finance.json in the site's repository.</p>
+          <details class="fin-table">
+            <summary>Show the numbers</summary>
+            <table><thead><tr><th>Sector correlation</th><th>Expected loss</th><th>99.9% VaR</th><th>Expected shortfall</th><th>Economic capital</th><th>Against the formula</th></tr></thead><tbody></tbody></table>
+          </details>
+          <a class="fin-link" href="https://github.com/gavingimmestad/credit-risk">credit-risk on GitHub <span aria-hidden="true">→</span></a>
         </div>
       </section>
 

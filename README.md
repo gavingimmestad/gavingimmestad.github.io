@@ -13,6 +13,7 @@ The undersleep game that used to live here moved into the mandelbrot explorer, w
 - **ASCII mode, the default.** The same view drawn as coloured characters, ranked like the terminal explorer ranks them; `a` switches to the smooth GPU picture and back. The escape times come back from the GPU asynchronously, up to three frames in flight, so the page never waits on it.
 - **A terminal window** playing frames recorded from the real program, including a dive 10<sup>28</sup>× deep and the 3D Mandelbulb.
 - **undersleep's preview**, which only plays when asked, because it flashes.
+- **Stress-testing a bank.** Interactive charts of real output from [bank-alm](https://github.com/gavingimmestad/bank-alm) and [credit-risk](https://github.com/gavingimmestad/credit-risk): pick one of the six Basel rate shocks to see the curve move and what each does to equity value, or slide how much sectors move together to see the loss tail against the Basel formula's. Every chart has a table of its numbers, and the tooltips work from the keyboard.
 
 ## How the deep zoom works
 
@@ -39,6 +40,8 @@ npm test                      # node --test
 
 `tools/capture.mjs` re-records the terminal frames from a local copy of the mandelbrot explorer: `node tools/capture.mjs ../mandelbrot`.
 
+`tools/finance.py` rewrites `finance.json` from local copies of the two banking tools: `pip install -e ../bank-alm -e ../credit-risk`, then `python tools/finance.py`.
+
 ## Layout
 
 | Path | |
@@ -48,7 +51,8 @@ npm test                      # node --test
 | `js/fractal.js` | the WebGL2 renderer and the ASCII painter |
 | `js/hero.js` | autopilot, explore mode, controls, adaptive resolution |
 | `js/terminal.js` | plays `frames.json` in the terminal window |
-| `test/math.test.mjs` | `node --test` suite |
+| `js/charts.js`, `js/finance.js` | small SVG charts, and the banking section that draws `finance.json` with them |
+| `test/*.test.mjs` | `node --test` suite |
 
 ## Privacy
 
