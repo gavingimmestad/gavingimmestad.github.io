@@ -46,13 +46,14 @@ function el(parent, tag, attrs = {}, text) {
 }
 
 /** Sizes the figure's svg to its width; returns the svg, emptied, and that width. */
-function canvas(figure, height) {
+function canvas(figure, heightFor) {
   const svg = figure.querySelector('svg');
   const width = Math.max(260, svg.clientWidth || figure.clientWidth);
+  const height = typeof heightFor === 'function' ? heightFor(width) : heightFor;
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.setAttribute('height', height);
   svg.replaceChildren();
-  return { svg, width };
+  return { svg, width, height };
 }
 
 /** The tooltip: values lead, names follow, every string set as text. */
@@ -166,13 +167,15 @@ function barPath(x0, x1, y, h) {
 
 /** Horizontal bars from zero, one a row, with a threshold line. Rows are buttons. */
 export function barChart(figure, o) {
-  const height = o.height ?? 270;
   const focused = figure.querySelector('.bar-row:focus')?.dataset.i; // redrawing replaces the rows
-  const { svg, width } = canvas(figure, height);
-  const m = { top: 24, right: 14, bottom: 26, left: 112 };
+  // on a narrow screen each name goes above its bar, so the bars get the whole width
+  const narrowAt = 480;
+  const { svg, width, height } = canvas(figure, (w) => (w < narrowAt ? 50 + o.rows.length * 46 : o.height ?? 270));
+  const narrow = width < narrowAt;
+  const m = { top: 24, right: 14, bottom: 26, left: narrow ? 14 : 112 };
   const sx = linear(o.domain, [m.left, width - m.right]);
   const band = (height - m.top - m.bottom) / o.rows.length;
-  const thick = Math.min(20, band * 0.62);
+  const thick = Math.min(narrow ? 16 : 20, band * (narrow ? 0.4 : 0.62));
   const grid = el(svg, 'g', { class: 'grid' });
   for (const t of o.ticks) {
     el(grid, 'line', { x1: sx(t), x2: sx(t), y1: m.top, y2: height - m.bottom });
@@ -186,11 +189,13 @@ export function barChart(figure, o) {
     el(svg, 'text', { class: 'marker-label', x: x + 6, y: m.top - 12 }, o.threshold.label);
   }
   o.rows.forEach((row, i) => {
-    const y = m.top + i * band + (band - thick) / 2;
+    const y = m.top + i * band + (narrow ? band - thick - 6 : (band - thick) / 2);
     const g = el(svg, 'g', { class: `bar-row${row.selected ? ' on' : ''}`, tabindex: 0, role: 'button', 'data-i': i,
       'aria-pressed': String(row.selected), 'aria-label': `${row.label}: ${o.valueFormat(row.value)}${row.warn ? ', over the line' : ''}` });
     el(g, 'rect', { class: 'hit', x: 0, y: m.top + i * band, width, height: band, rx: 6 });
-    const label = el(g, 'text', { class: 'row-label', x: m.left - 12, y: y + thick / 2 + 4, 'text-anchor': 'end' });
+    const label = narrow
+      ? el(g, 'text', { class: 'row-label', x: m.left, y: y - 7 })
+      : el(g, 'text', { class: 'row-label', x: m.left - 12, y: y + thick / 2 + 4, 'text-anchor': 'end' });
     if (row.warn) el(label, 'tspan', { class: 'warn' }, '⚠ ');
     label.append(row.label);
     el(g, 'path', { class: 'bar', d: barPath(x0, sx(row.value), y, thick), fill: row.selected ? o.color : o.muted });

@@ -421,7 +421,7 @@ main { position: relative; }
 .tile .status.fail { color: #ff8a95; }
 .fin-charts { display: grid; gap: 28px; }
 .tile .note { font-size: 0.78rem; color: var(--faint); }
-.killchain { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.killchain { display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .killchain li > * { display: grid; gap: 4px; width: 100%; height: 100%; padding: 10px 12px 11px; text-align: left; font: inherit; color: var(--faint); background: var(--surface-2); border: 1px solid var(--border); border-top: 3px solid var(--sev, transparent); border-radius: 10px; }
 .killchain .step { font: 0.7rem var(--mono); color: var(--faint); }
 .killchain .tactic { font-size: 0.85rem; font-weight: 600; }
@@ -468,6 +468,7 @@ main { position: relative; }
 .tip span { color: var(--muted); }
 .tip .tip-key { width: 12px; height: 2px; border-radius: 1px; }
 .fin-error { color: #ff8a95; font-size: 0.9rem; }
+.fin-table { max-width: 100%; overflow-x: auto; }
 .fin-table summary { cursor: pointer; font-size: 0.85rem; color: var(--muted); }
 .fin-table table { width: 100%; max-width: 720px; margin-top: 12px; border-collapse: collapse; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
 .fin-table th, .fin-table td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--border); }
