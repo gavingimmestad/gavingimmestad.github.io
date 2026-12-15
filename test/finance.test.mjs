@@ -44,3 +44,16 @@ test('redscan.json holds together', () => {
   assert.ok(after.every((r, i) => r <= (i ? after[i - 1] : scan.risk.score)), 'each fix lowers or holds the score');
   assert.equal(after.at(-1), 0);
 });
+
+test('markets.json holds together', () => {
+  const { smile, backtest } = JSON.parse(readFileSync(new URL('../markets.json', import.meta.url)));
+  const at = (vols, k) => vols[smile.strikes.indexOf(k)];
+  const skews = smile.heston.map((h) => at(h.vols, 80) - at(h.vols, 120));
+  assert.ok(skews.every((s, i) => !i || s < skews[i - 1]), 'less negative correlation, less skew');
+  assert.ok(at(smile.merton, 80) > at(smile.merton, 120), 'downward jumps make puts dearer');
+  assert.equal(backtest.strategies[0].name, 'buy and hold');
+  for (const s of backtest.strategies) {
+    assert.equal(s.equity.length, backtest.years.length);
+    assert.ok(s.max_drawdown <= 0 && s.equity[0] > 0, s.name);
+  }
+});

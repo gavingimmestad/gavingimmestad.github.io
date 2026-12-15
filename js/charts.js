@@ -115,7 +115,7 @@ export function lineChart(figure, o) {
   }
   if (o.hline) {
     const y = sy(o.hline.y);
-    el(svg, 'line', { class: 'threshold', x1: m.left, x2: width - m.right, y1: y, y2: y });
+    el(svg, 'line', { class: o.hline.className ?? 'threshold', x1: m.left, x2: width - m.right, y1: y, y2: y });
     el(svg, 'text', { class: 'marker-label', x: width - m.right, y: y - 6, 'text-anchor': 'end' }, o.hline.label);
   }
   for (const s of o.series) {

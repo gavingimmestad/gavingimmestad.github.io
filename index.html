@@ -24,6 +24,7 @@
         <a href="#undersleep">undersleep</a>
         <a href="#banking">banking</a>
         <a href="#redscan">redscan</a>
+        <a href="#markets">markets</a>
         <a href="#projects">projects</a>
         <a href="#about">about</a>
       </nav>
@@ -223,6 +224,64 @@
             <a class="fin-link" href="redscan-report.html">The full report from this scan <span aria-hidden="true">→</span></a>
             <a class="fin-link" href="https://github.com/gavingimmestad/redscan">redscan on GitHub <span aria-hidden="true">→</span></a>
           </div>
+        </div>
+      </section>
+
+      <section class="section" id="markets" aria-labelledby="markets-title">
+        <div class="section-head">
+          <p class="eyebrow">Quant · Python · NumPy · pandas</p>
+          <h2 id="markets-title">Markets</h2>
+          <p class="lede">Two more of my tools, run for real: <strong>options-pricer</strong> and <strong>backtest-lab</strong>. Their code is private for now. These are their actual outputs.</p>
+        </div>
+
+        <div class="fin" id="smile">
+          <div class="fin-head">
+            <h3>Options: the smile Black-Scholes can't make</h3>
+            <p>Black-Scholes assumes one volatility at every strike, so its implied volatility is flat. Markets charge more for crash protection. Heston lets volatility move with the stock; when the two are negatively correlated, as in stock markets, puts get dearer. Merton adds sudden jumps. These are six-month options priced by Fourier inversion and by summing over jumps, then turned back into Black-Scholes volatilities.</p>
+          </div>
+          <label class="fin-slider">Heston's stock-volatility correlation ρ
+            <span class="ends">−0.9</span><input type="range" min="0" max="4" step="1" value="0" /><span class="ends">+0.3</span>
+            <output>-0.9</output>
+          </label>
+          <div class="tiles" aria-live="polite">
+            <div class="tile" data-tile="low"><p class="label">Heston implied vol, strike 80</p><p class="value"></p></div>
+            <div class="tile" data-tile="high"><p class="label">Heston implied vol, strike 120</p><p class="value"></p></div>
+            <div class="tile" data-tile="skew"><p class="label">Skew, 80 less 120</p><p class="value"></p><p class="note"></p></div>
+          </div>
+          <figure class="chart smile">
+            <figcaption>Black-Scholes implied volatility by strike</figcaption>
+            <ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>Heston</li><li><span class="key" style="--c: #9b7bff"></span>Merton jumps</li></ul>
+            <svg tabindex="0" aria-label="Implied volatility by strike from 70 to 130. Arrow keys read it; the numbers are in the table below."></svg>
+            <div class="tip" hidden></div>
+          </figure>
+          <p class="fin-error" hidden>The numbers didn't load. They are in markets.json in the site's repository.</p>
+          <details class="fin-table">
+            <summary>Show the numbers (implied vol, %)</summary>
+            <table><thead><tr><th>Strike</th><th>ρ −0.9</th><th>ρ −0.6</th><th>ρ −0.3</th><th>ρ 0</th><th>ρ +0.3</th><th>Merton</th></tr></thead><tbody></tbody></table>
+          </details>
+        </div>
+
+        <div class="fin" id="backtest">
+          <div class="fin-head">
+            <h3>Backtests: ten years of random walks</h3>
+            <p>Five strategies on backtest-lab's sample prices: stocks, bonds and gold as correlated random walks, not market history. Random data has no trends to follow, so a trend rule should cut volatility and drawdowns but not beat buy-and-hold. If one looked brilliant here, the backtester would be broken. Costs are 5bp a trade, and cash earns 2%. Pick a strategy:</p>
+          </div>
+          <div class="fin-controls" aria-label="Strategy"></div>
+          <div class="tiles" aria-live="polite">
+            <div class="tile" data-tile="cagr"><p class="label">Return a year</p><p class="value"></p><p class="note"></p></div>
+            <div class="tile" data-tile="sharpe"><p class="label">Sharpe ratio</p><p class="value"></p><p class="note"></p></div>
+            <div class="tile" data-tile="drawdown"><p class="label">Worst drawdown</p><p class="value"></p><p class="note"></p></div>
+          </div>
+          <figure class="chart equity">
+            <figcaption>$10,000 grown with <span class="strategy-name"></span> and with buy and hold</figcaption>
+            <ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>the strategy</li><li><span class="key" style="--c: #9b7bff"></span>buy and hold</li></ul>
+            <svg tabindex="0" aria-label="Portfolio value over ten years, the chosen strategy against buy and hold. Arrow keys read it; the results are in the table below."></svg>
+            <div class="tip" hidden></div>
+          </figure>
+          <details class="fin-table">
+            <summary>Show every strategy</summary>
+            <table><thead><tr><th>Strategy</th><th>Return a year</th><th>Volatility</th><th>Sharpe</th><th>Worst drawdown</th></tr></thead><tbody></tbody></table>
+          </details>
         </div>
       </section>
 
