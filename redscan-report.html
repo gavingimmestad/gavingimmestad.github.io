@@ -14,26 +14,33 @@
 .r7 {color: #fd971f; text-decoration-color: #fd971f; font-weight: bold}
 .r8 {color: #58d1eb; text-decoration-color: #58d1eb; font-weight: bold}
 .r9 {color: #fd971f; text-decoration-color: #fd971f}
-.r10 {color: #58d1eb; text-decoration-color: #58d1eb}
+.r10 {color: #f4005f; text-decoration-color: #f4005f}
+.r11 {color: #58d1eb; text-decoration-color: #58d1eb}
+.r12 {color: #686860; text-decoration-color: #686860; background-color: #f4005f; font-weight: bold}
+.r13 {color: #800635; text-decoration-color: #800635; font-weight: bold}
 body { color: #d9d9d9; background-color: #0c0c0c; margin: 0; padding: 16px; }
 pre { margin: 0 auto; width: max-content; max-width: 100%; overflow-x: auto; }
 </style>
 </head>
 <body>
-<pre style="font-family:'Cascadia Mono',Consolas,Menlo,'DejaVu Sans Mono',monospace"><code style="font-family:inherit"><span class="r1">RedScan 2.5.0, 2026-12-14 23:12+00:00</span>
+<pre style="font-family:'Cascadia Mono',Consolas,Menlo,'DejaVu Sans Mono',monospace"><code style="font-family:inherit"><span class="r1">RedScan 2.6.0, 2026-12-15 00:06+00:00</span>
 
 Scan report for <span class="r2">127.0.0.1</span><span class="r3">, private address</span>
 
 <span class="r2">PORT      STATE  SERVICE     LATENCY  VERSION         INFO</span>
-21/tcp    <span class="r4">open </span>  ftp          0.5 ms  vsftpd 2.3.4   <span class="r1"> 220 (vsFTPd 2.3.4)</span>
-23/tcp    <span class="r4">open </span>  telnet       0.4 ms                 <span class="r1"> Ubuntu 14.04 LTS</span>
-2375/tcp  <span class="r4">open </span>  docker       0.7 ms  Docker 20.10.7
-6379/tcp  <span class="r4">open </span>  redis         23 ms
-8080/tcp  <span class="r4">open </span>  http-proxy    23 ms  Apache 2.4.49  <span class="r1"> Staging admin</span>
+21/tcp    <span class="r4">open </span>  ftp          0.1 ms  vsftpd 2.3.4   <span class="r1"> 220 (vsFTPd 2.3.4)</span>
+23/tcp    <span class="r4">open </span>  telnet       0.3 ms                 <span class="r1"> Ubuntu 14.04 LTS</span>
+2375/tcp  <span class="r4">open </span>  docker       0.2 ms  Docker 20.10.7
+6379/tcp  <span class="r4">open </span>  redis        0.3 ms
+8080/tcp  <span class="r4">open </span>  http-proxy   0.2 ms  Apache 2.4.49  <span class="r1"> Staging admin</span>
+8443/tcp  <span class="r4">open </span>  https-alt    0.2 ms  Apache 2.4.49  <span class="r1"> Staging admin</span>
 
-<span class="r1">5 ports in 1.05s: 5 open, 0 closed, 0 filtered.</span>
+<span class="r1">6 ports in 1.02s: 6 open, 0 closed, 0 filtered.</span>
 
-<span class="r2">Audit: 13 findings (</span><span class="r5">1 critical</span><span class="r2">, </span><span class="r6">5 high</span><span class="r2">, </span><span class="r7">3 medium</span><span class="r2">, </span><span class="r8">3 low</span><span class="r2">, </span><span class="r3">1 info</span><span class="r2">)</span><span class="r3">, risk 100/100 (critical)</span>
+<span class="r2">Audit: 19 findings (</span><span class="r5">1 critical</span><span class="r2">, </span><span class="r6">7 high</span><span class="r2">, </span><span class="r7">4 medium</span><span class="r2">, </span><span class="r8">5 low</span><span class="r2">, </span><span class="r3">2 info</span><span class="r2">)</span><span class="r3">, risk 100/100 (critical)</span>
+
+<span class="r2">PORT      GRADE  PROTOCOL  CIPHER     CERTIFICA…  ISSUER     EXPIRES                   TRUST</span>
+8443/tcp  <span class="r9">T    </span>  TLSv1.3   <span class="r1">TLS_AES_…</span>  redscan.t…  <span class="r1">RedScan …</span>  2126-10-19<span class="r1"> (36,467 days)</span>  <span class="r10">self-signed certificate</span>
 
 <span class="r5">CRITICAL</span>    21/tcp  <span class="r2">Server version that shipped with a backdoor</span><span class="r1">  backdoored-release</span>
                     vsftpd 2.3.4 was distributed with a backdoor that opens a root shell on port 6200
@@ -77,6 +84,21 @@ Scan report for <span class="r2">127.0.0.1</span><span class="r3">, private addr
                     <span class="r1">Fix: </span>Upgrade Apache httpd to 2.4.51 or later.
                     <span class="r1">T1190, CWE-22</span>
 
+<span class="r6">HIGH    </span>  8443/tcp  <span class="r2">.env file downloadable from the web server</span><span class="r1">  http-dotenv-exposed</span>
+                    GET /.env answered with settings for APP_ENV, DB_PASSWORD. It holds the application&#x27;s
+                    settings, which usually means its database password and API keys.
+                    <span class="r1">Fix: </span>Keep .env out of the web root, or deny every path that starts with a dot, then change
+                    every password and key it held.
+                    <span class="r1">T1552.001, CWE-538</span>
+
+<span class="r6">HIGH    </span>  8443/tcp  <span class="r2">Apache version that serves files outside the web root (CVE-2021-41773)</span>
+                    <span class="r1">apache-path-traversal</span>
+                    Its Server header says Apache/2.4.49. A URL with an encoded ../ in it reaches files
+                    outside the document root that &#x27;Require all denied&#x27; does not guard, and runs commands
+                    where CGI is on; 2.4.50&#x27;s fix missed a second encoding (CVE-2021-42013).
+                    <span class="r1">Fix: </span>Upgrade Apache httpd to 2.4.51 or later.
+                    <span class="r1">T1190, CWE-22</span>
+
 <span class="r9">MEDIUM  </span>    21/tcp  <span class="r2">FTP exposed</span><span class="r1">  exposed-ftp</span>
                     Credentials and files are transferred in cleartext.
                     <span class="r1">Fix: </span>Move to SFTP or FTPS and disable anonymous logins.
@@ -96,19 +118,38 @@ Scan report for <span class="r2">127.0.0.1</span><span class="r3">, private addr
                     the web root.
                     <span class="r1">T1213.003, CWE-527</span>
 
-<span class="r10">LOW     </span>    21/tcp  <span class="r2">Service refuses to upgrade to TLS</span><span class="r1">  starttls-refused</span>
+<span class="r9">MEDIUM  </span>  8443/tcp  <span class="r2">Git repository downloadable from the web server</span><span class="r1">  http-git-exposed</span>
+                    GET /.git/HEAD answered &quot;ref: refs/heads/main&quot;. Anyone can rebuild the source code and its
+                    whole history from it, with every password or key ever committed.
+                    <span class="r1">Fix: </span>Deny every path under /.git/ on the web server, and deploy without the repository in
+                    the web root.
+                    <span class="r1">T1213.003, CWE-527</span>
+
+<span class="r11">LOW     </span>    21/tcp  <span class="r2">Service refuses to upgrade to TLS</span><span class="r1">  starttls-refused</span>
                     It declined STARTTLS, so logins and content cross the network in cleartext.
                     <span class="r1">Fix: </span>Install a certificate and turn on STARTTLS (AUTH TLS on FTP), or serve the
                     implicit-TLS port instead.
                     <span class="r1">T1040, CWE-319</span>
 
-<span class="r10">LOW     </span>  8080/tcp  <span class="r2">HTTP served without TLS</span><span class="r1">  http-cleartext</span>
+<span class="r11">LOW     </span>  8080/tcp  <span class="r2">HTTP served without TLS</span><span class="r1">  http-cleartext</span>
                     Answered 200 over plain HTTP without redirecting to HTTPS.
                     <span class="r1">Fix: </span>Redirect every request to HTTPS and enable HSTS.
                     <span class="r1">T1040, CWE-319</span>
 
-<span class="r10">LOW     </span>  8080/tcp  <span class="r2">Missing HTTP security headers</span><span class="r1">  http-missing-headers</span>
+<span class="r11">LOW     </span>  8080/tcp  <span class="r2">Missing HTTP security headers</span><span class="r1">  http-missing-headers</span>
                     Not set: Content-Security-Policy, X-Content-Type-Options, X-Frame-Options.
+                    <span class="r1">Fix: </span>Set them at the web server or in the application.
+                    <span class="r1">CWE-693</span>
+
+<span class="r11">LOW     </span>  8443/tcp  <span class="r2">Self-signed TLS certificate</span><span class="r1">  tls-self-signed</span>
+                    No public authority vouches for this certificate, so clients cannot tell it from an
+                    impostor&#x27;s.
+                    <span class="r1">Fix: </span>Serve a certificate issued by a CA your clients already trust.
+                    <span class="r1">T1557, CWE-295</span>
+
+<span class="r11">LOW     </span>  8443/tcp  <span class="r2">Missing HTTP security headers</span><span class="r1">  http-missing-headers</span>
+                    Not set: Strict-Transport-Security, Content-Security-Policy, X-Content-Type-Options,
+                    X-Frame-Options.
                     <span class="r1">Fix: </span>Set them at the web server or in the application.
                     <span class="r1">CWE-693</span>
 
@@ -117,20 +158,40 @@ Scan report for <span class="r2">127.0.0.1</span><span class="r3">, private addr
                     <span class="r1">Fix: </span>Strip version details from response headers.
                     <span class="r1">T1592.002, CWE-200</span>
 
+<span class="r1">INFO    </span>  8443/tcp  <span class="r2">Web server discloses its version</span><span class="r1">  http-version-disclosure</span>
+                    Server: Apache/2.4.49 (Unix)
+                    <span class="r1">Fix: </span>Strip version details from response headers.
+                    <span class="r1">T1592.002, CWE-200</span>
+
 <span class="r2">Attack path: 9 of 14 ATT&amp;CK tactics, </span><span class="r3">reconnaissance → initial access → execution → persistence → privilege </span>
 <span class="r3">escalation → defense evasion → credential access → discovery → collection</span>
 <span class="r2">TACTIC                WORST     TECHNIQUES</span>
-Reconnaissance        <span class="r1">INFO    </span>  <span class="r1">T1592.002 Gather Victim Host Information: Software</span>
+Reconnaissance        <span class="r1">INFO    </span>  <span class="r1">T1592.002 Gather Victim Host Information: Software ×2</span>
 Initial Access        <span class="r5">CRITICAL</span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts, T1190 Exploit Public-Facing</span>
-                                <span class="r1">Application ×3</span>
+                                <span class="r1">Application ×4</span>
 Execution             <span class="r6">HIGH    </span>  <span class="r1">T1610 Deploy Container</span>
 Persistence           <span class="r9">MEDIUM  </span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts</span>
 Privilege Escalation  <span class="r9">MEDIUM  </span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts</span>
 Defense Evasion       <span class="r6">HIGH    </span>  <span class="r1">T1078.001 Valid Accounts: Default Accounts, T1610 Deploy Container</span>
 Credential Access     <span class="r6">HIGH    </span>  <span class="r1">T1040 Network Sniffing ×4, T1552.001 Unsecured Credentials: Credentials In</span>
-                                <span class="r1">Files</span>
+                                <span class="r1">Files ×2, T1557 Adversary-in-the-Middle</span>
 Discovery             <span class="r6">HIGH    </span>  <span class="r1">T1040 Network Sniffing ×4</span>
-Collection            <span class="r9">MEDIUM  </span>  <span class="r1">T1213.003 Data from Information Repositories: Code Repositories</span>
+Collection            <span class="r9">MEDIUM  </span>  <span class="r1">T1213.003 Data from Information Repositories: Code Repositories ×2, T1557</span>
+                                <span class="r1">Adversary-in-the-Middle</span>
+
+<span class="r2">Fix first: the top 8 of 17 fixes take risk from 100/100 to 38/100 (medium)</span>
+<span class="r2">#  PORT      WHAT TO FIX                                               CLEARS                       RISK AFTER</span>
+1  21/tcp    Server version that shipped with a backdoor               <span class="r5">CRITICAL</span><span class="r12"> backdoored-release</span>  100/100
+2  23/tcp    Telnet exposed                                            <span class="r6">HIGH</span><span class="r13"> exposed-telnet</span><span class="r6">        </span>  100/100
+3  2375/tcp  Docker API exposed without TLS                            <span class="r6">HIGH</span><span class="r13"> exposed-docker-api</span><span class="r6">    </span>  100/100
+4  6379/tcp  Data service works without a login                        <span class="r6">HIGH</span><span class="r13"> datastore-no-login</span><span class="r6">    </span>  100/100
+5  8080/tcp  .env file downloadable from the web server                <span class="r6">HIGH</span><span class="r13"> http-dotenv-exposed</span><span class="r6">   </span>  92/100
+6  8080/tcp  Apache version that serves files outside the web root     <span class="r6">HIGH</span><span class="r13"> apache-path-traversal</span><span class="r6"> </span>  74/100
+             (CVE-2021-41773)
+7  8443/tcp  .env file downloadable from the web server                <span class="r6">HIGH</span><span class="r13"> http-dotenv-exposed</span><span class="r6">   </span>  56/100
+8  8443/tcp  Apache version that serves files outside the web root     <span class="r6">HIGH</span><span class="r13"> apache-path-traversal</span><span class="r6"> </span>  38/100
+             (CVE-2021-41773)
+<span class="r1">and 9 more fixes, in the JSON and Markdown reports</span>
 </code></pre>
 </body>
 </html>

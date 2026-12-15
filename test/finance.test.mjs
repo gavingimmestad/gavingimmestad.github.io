@@ -35,3 +35,12 @@ test('finance.json holds together', () => {
   }
   assert.ok(rising(credit.runs.map((r) => r.var)), 'more sector correlation, fatter tail');
 });
+
+test('redscan.json holds together', () => {
+  const scan = JSON.parse(readFileSync(new URL('../redscan.json', import.meta.url)));
+  assert.equal(scan.tactics.length, 14);
+  assert.equal(Object.values(scan.severities).reduce((a, b) => a + b, 0), scan.findings);
+  const after = scan.plan.map((s) => s.risk_after);
+  assert.ok(after.every((r, i) => r <= (i ? after[i - 1] : scan.risk.score)), 'each fix lowers or holds the score');
+  assert.equal(after.at(-1), 0);
+});

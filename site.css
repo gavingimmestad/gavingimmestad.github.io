@@ -420,6 +420,21 @@ main { position: relative; }
 .tile .value { font: 650 1.6rem/1.15 var(--sans); }
 .tile .status.fail { color: #ff8a95; }
 .fin-charts { display: grid; gap: 28px; }
+.tile .note { font-size: 0.78rem; color: var(--faint); }
+.killchain { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.killchain li > * { display: grid; gap: 4px; width: 100%; height: 100%; padding: 10px 12px 11px; text-align: left; font: inherit; color: var(--faint); background: var(--surface-2); border: 1px solid var(--border); border-top: 3px solid var(--sev, transparent); border-radius: 10px; }
+.killchain .step { font: 0.7rem var(--mono); color: var(--faint); }
+.killchain .tactic { font-size: 0.85rem; font-weight: 600; }
+.killchain .sev { font: 600 0.7rem var(--mono); letter-spacing: 0.05em; text-transform: uppercase; }
+.killchain button { color: var(--text); cursor: pointer; transition: background 0.2s ease; }
+.killchain button .sev { color: var(--muted); }
+.killchain button:hover, .killchain button:focus-visible { background: rgba(255, 255, 255, 0.08); outline: none; }
+.killchain button[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--sev); }
+.killchain .off { opacity: 0.5; }
+.chain-detail { min-height: 3em; font-size: 0.9rem; line-height: 1.6; color: var(--muted); }
+.chain-detail strong { color: var(--text); font-weight: 600; }
+.fin-links { display: flex; flex-wrap: wrap; gap: 10px 28px; }
+.fin code { font: 0.9em var(--mono); }
 .chart { position: relative; display: grid; gap: 10px; align-content: start; min-width: 0; margin: 0; }
 .chart figcaption { font-size: 0.85rem; color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-size: 0.8rem; color: var(--muted); }

@@ -14,6 +14,7 @@ The undersleep game that used to live here moved into the mandelbrot explorer, w
 - **A terminal window** playing frames recorded from the real program, including a dive 10<sup>28</sup>× deep and the 3D Mandelbulb.
 - **undersleep's preview**, which only plays when asked, because it flashes.
 - **Stress-testing a bank.** Interactive charts of real output from [bank-alm](https://github.com/gavingimmestad/bank-alm) and [credit-risk](https://github.com/gavingimmestad/credit-risk): pick one of the six Basel rate shocks to see the curve move and what each does to equity value, or slide how much sectors move together to see the loss tail against the Basel formula's. Every chart has a table of its numbers, and the tooltips work from the keyboard.
+- **redscan's audit of its demo lab.** The real output of a scan: the risk score, the ATT&CK tactics its findings open, the TLS grade, and the fix-first plan as the risk score falling fix by fix, with the [full report](redscan-report.html) it wrote.
 
 ## How the deep zoom works
 
@@ -40,6 +41,8 @@ npm test                      # node --test
 
 `tools/capture.mjs` re-records the terminal frames from a local copy of the mandelbrot explorer: `node tools/capture.mjs ../mandelbrot`.
 
+`tools/redscan_data.py` rewrites `redscan.json` from a `redscan --json` scan of its demo lab; its docstring has the commands.
+
 `tools/finance.py` rewrites `finance.json` from local copies of the two banking tools: `pip install -e ../bank-alm -e ../credit-risk`, then `python tools/finance.py`.
 
 ## Layout
@@ -52,6 +55,7 @@ npm test                      # node --test
 | `js/hero.js` | autopilot, explore mode, controls, adaptive resolution |
 | `js/terminal.js` | plays `frames.json` in the terminal window |
 | `js/charts.js`, `js/finance.js` | small SVG charts, and the banking section that draws `finance.json` with them |
+| `js/scan.js` | the redscan section, from `redscan.json` |
 | `test/*.test.mjs` | `node --test` suite |
 
 ## Privacy

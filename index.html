@@ -23,6 +23,7 @@
         <a href="#mandelbrot">mandelbrot</a>
         <a href="#undersleep">undersleep</a>
         <a href="#banking">banking</a>
+        <a href="#redscan">redscan</a>
         <a href="#projects">projects</a>
         <a href="#about">about</a>
       </nav>
@@ -182,6 +183,49 @@
         </div>
       </section>
 
+      <section class="section" id="redscan" aria-labelledby="redscan-title">
+        <div class="section-head">
+          <p class="eyebrow">Security · Python · 1,167 tests · open source</p>
+          <h2 id="redscan-title">redscan</h2>
+          <p class="lede">A port scanner that audits what it finds: 84 rules, each with a fix and its MITRE ATT&amp;CK and CWE ids. Below is its real audit of the demo lab it ships with. Six badly run stand-in services on 127.0.0.1: FTP with a backdoor, Telnet, an open Docker API, Redis with no password, and an outdated Apache leaking its <code>.env</code> file over HTTP and HTTPS.</p>
+        </div>
+
+        <div class="fin" id="scan">
+          <div class="tiles">
+            <div class="tile" data-tile="risk"><p class="label">Risk score</p><p class="value"></p><p class="note"></p></div>
+            <div class="tile" data-tile="findings"><p class="label">Findings</p><p class="value"></p><p class="note"></p></div>
+            <div class="tile" data-tile="tactics"><p class="label">Attack path</p><p class="value"></p><p class="note"></p></div>
+            <div class="tile" data-tile="grade"><p class="label">TLS grade</p><p class="value"></p><p class="note"></p></div>
+          </div>
+
+          <div class="fin-head">
+            <h3>The attack path</h3>
+            <p>Its findings laid on the 14 tactics of the MITRE ATT&amp;CK matrix, in the order an intrusion moves through them. A lit tactic is one these findings open, coloured by the worst severity there. Pick one for its techniques.</p>
+          </div>
+          <ol class="killchain" aria-label="ATT&amp;CK tactics, in intrusion order"></ol>
+          <p class="chain-detail" aria-live="polite"></p>
+
+          <div class="fin-head">
+            <h3>Fix first: <span class="burn-head"></span></h3>
+            <p>Every fix in the order that takes the most risk off, and the score left after each. The score is capped at 100, so a badly broken host stays there until its worst problems are gone.</p>
+          </div>
+          <figure class="chart burn">
+            <figcaption>Risk score after each fix</figcaption>
+            <svg tabindex="0" aria-label="Risk score after each fix, as a falling step line. Arrow keys read it; the fixes are in the table below."></svg>
+            <div class="tip" hidden></div>
+          </figure>
+          <p class="fin-error" hidden>The numbers didn't load. They are in redscan.json in the site's repository.</p>
+          <details class="fin-table">
+            <summary>Show every fix</summary>
+            <table><thead><tr><th>#</th><th>Port</th><th>What to fix</th><th>Worst</th><th>Risk after</th></tr></thead><tbody></tbody></table>
+          </details>
+          <div class="fin-links">
+            <a class="fin-link" href="redscan-report.html">The full report from this scan <span aria-hidden="true">→</span></a>
+            <a class="fin-link" href="https://github.com/gavingimmestad/redscan">redscan on GitHub <span aria-hidden="true">→</span></a>
+          </div>
+        </div>
+      </section>
+
       <section class="section" id="projects" aria-labelledby="projects-title">
         <div class="section-head">
           <p class="eyebrow">Everything else</p>
@@ -191,8 +235,8 @@
         <ul class="cards">
           <li class="card wide-2 wide-3">
             <div class="card-top"><h3>redscan</h3><span class="tag public">public</span></div>
-            <p>A port scanner and pinger for the terminal that audits what it finds. 84 rules, each with a fix and its MITRE ATT&amp;CK and CWE ids. It asks over 20 databases and services whether they want a login, checks TLS and SSH, finds git repos and <code>.env</code> files in web roots, and ends every audit with the attack path its findings open across the ATT&amp;CK tactics. Reports in HTML, SARIF and JUnit gate CI pipelines. Plus a live radar dashboard, and a mushroom cloud when a host goes offline.</p>
-            <p class="stack">Python · security · networking · 1,159 tests</p>
+            <p>A port scanner and pinger for the terminal that audits what it finds. 84 rules, each with a fix and its MITRE ATT&amp;CK and CWE ids. It asks over 20 databases and services whether they want a login, checks TLS and SSH, finds git repos and <code>.env</code> files in web roots, and ends every audit with the attack path its findings open across the ATT&amp;CK tactics and a plan of what to fix first. It grades TLS from A to F. Reports in HTML, SARIF and JUnit gate CI pipelines. Plus a live radar dashboard, and a mushroom cloud when a host goes offline.</p>
+            <p class="stack">Python · security · networking · 1,167 tests</p>
             <div><a class="card-link" href="https://github.com/gavingimmestad/redscan">Source <span aria-hidden="true">→</span></a><a class="card-alt" href="redscan-report.html" title="A real scan of its demo lab: stand-in services on 127.0.0.1">Sample report from its demo lab <span aria-hidden="true">→</span></a></div>
           </li>
           <li class="card">

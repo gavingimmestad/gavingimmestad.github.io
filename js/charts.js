@@ -113,8 +113,18 @@ export function lineChart(figure, o) {
     el(svg, 'line', { class: 'marker', x1: x, x2: x, y1: m.top, y2: height - m.bottom });
     el(svg, 'text', { class: 'marker-label', x: x - 6, y: m.top + 10, 'text-anchor': 'end' }, o.marker.label);
   }
+  if (o.hline) {
+    const y = sy(o.hline.y);
+    el(svg, 'line', { class: 'threshold', x1: m.left, x2: width - m.right, y1: y, y2: y });
+    el(svg, 'text', { class: 'marker-label', x: width - m.right, y: y - 6, 'text-anchor': 'end' }, o.hline.label);
+  }
   for (const s of o.series) {
-    const d = s.values.map((v, i) => `${i ? 'L' : 'M'}${sx(o.xs[i]).toFixed(1)},${sy(v).toFixed(1)}`).join('');
+    // a step line holds each value until the next x, for things that change in jumps
+    const d = s.values.map((v, i) => {
+      const x = sx(o.xs[i]).toFixed(1);
+      const y = sy(v).toFixed(1);
+      return !i ? `M${x},${y}` : s.step ? `H${x}V${y}` : `L${x},${y}`;
+    }).join('');
     el(svg, 'path', { class: 'series', d, stroke: s.color });
   }
   for (const p of o.points ?? []) el(svg, 'circle', { class: 'dot', cx: sx(p.x), cy: sy(p.y), r: 4.5, fill: p.color, stroke: SURFACE });
