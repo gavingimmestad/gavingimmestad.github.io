@@ -1,5 +1,7 @@
 import { barChart, percent } from '../js/charts.js';
 import { cascade, fragility, makeStructure, makeSystem } from './model.js';
+import { apply, REMEDIES } from './remedies.js';
+import { startStudy } from './study.js';
 import { Network } from './view.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +17,9 @@ let structure;
 let system;
 let failed = -1; // the bank that went first
 const settings = () => ({ capital: $('capital').value / 100, interbank: $('interbank').value / 100 });
-const options = () => ({ fireSale: $('fire').value / 100 });
+const rules = () => ({ fireSale: $('fire').value / 100 });
+const remedy = () => Number($('remedy').value);
+const options = () => ({ ...rules(), ...REMEDIES[remedy()].rules });
 
 function fail(i) {
   failed = i;
@@ -45,10 +49,51 @@ function report(result) {
   tile.rounds.textContent = result ? `over ${plural(rounds, 'round')}` : 'no rounds yet';
   tile.deposits.textContent = billions(lost);
   tile.price.textContent = percent(drop, 1);
+  drawWhy(result);
   if (!result) { $('story').textContent = 'Pick a bank.'; return; }
   const { name, size } = system.banks[failed];
   $('story').textContent = `${name}, with ${billions(size)} of assets, fails. ${others === 0 ? 'Nobody follows it.'
     : others === 39 ? 'Every other bank follows it.' : `${plural(others, 'other bank')} follow${others === 1 ? 's' : ''} it.`}`;
+}
+
+// ---- what sank each bank, a round at a time ------------------------------------------------
+const CAUSES = [['own', 'its own bad loans', '#e0518f'], ['banks', 'loans to banks that failed', '#22a9d0'], ['prices', 'falling loan prices', '#9b7bff']];
+
+function drawWhy(result) {
+  const { banks } = system;
+  $('rounds').replaceChildren(...(result ? result.rounds.slice(0, -1) : []).map(({ failed }, round) => {
+    const lost = CAUSES.map(([key]) => failed.reduce((sum, i) => sum + result.why[i][key], 0));
+    const all = lost.reduce((a, b) => a + b, 0);
+    const row = document.createElement('li');
+    const head = document.createElement('p');
+    const title = document.createElement('strong');
+    title.textContent = `Round ${round + 1}: ${plural(failed.length, 'bank')}`;
+    head.append(title, ` ${failed.map((i) => banks[i].name).join(', ')}`);
+    const bar = document.createElement('div');
+    bar.className = 'parts';
+    bar.setAttribute('role', 'img');
+    const said = [];
+    lost.forEach((loss, k) => {
+      const share = loss / all;
+      if (share < 0.002) return;
+      const part = document.createElement('span');
+      part.style.flexGrow = share;
+      part.style.background = CAUSES[k][2];
+      part.title = `${CAUSES[k][1]}: ${billions(loss)}, ${percent(share, 0)}`;
+      if (share > 0.09) part.textContent = percent(share, 0);
+      said.push(`${percent(share, 0)} ${CAUSES[k][1]}`);
+      bar.append(part);
+    });
+    bar.setAttribute('aria-label', said.join(', '));
+    row.append(head, bar);
+    return row;
+  }));
+  const followers = result ? result.why.map((w, i) => [w, banks[i]]).filter(([w]) => w && !w.own) : [];
+  const pushed = followers.filter(([w, b]) => w.banks < b.equity).length; // still standing but for the fall in prices
+  $('why-note').textContent = !result ? 'Knock over a bank at the top and this fills in.'
+    : !followers.length ? `Nobody follows ${banks[failed].name}, so there's nothing to explain.`
+      : pushed ? `For ${pushed} of the ${followers.length} that followed, the unpaid loans alone weren't enough to finish them. Falling prices did the rest.`
+        : `For every one of the ${followers.length} that followed, the unpaid loans were enough on their own.`;
 }
 
 function drawDanger() {
@@ -120,7 +165,7 @@ function fillMap() {
   cells = [];
   const next = (y) => {
     if (job !== mapJob || y === CAPITAL.length) return;
-    cells[y] = LENDING.map((interbank) => fragility(makeSystem(structure, { capital: CAPITAL[y], interbank }), options()));
+    cells[y] = LENDING.map((interbank) => fragility(apply(REMEDIES[remedy()], makeSystem(structure, { capital: CAPITAL[y], interbank })), options()));
     drawMap();
     setTimeout(() => next(y + 1));
   };
@@ -142,8 +187,8 @@ $('map').addEventListener('click', (e) => {
 function rebuild() {
   $('capital-out').textContent = percent(settings().capital, 1);
   $('interbank-out').textContent = percent(settings().interbank, 1);
-  $('fire-out').textContent = percent(options().fireSale, 0);
-  system = makeSystem(structure, settings());
+  $('fire-out').textContent = percent(rules().fireSale, 0);
+  system = apply(REMEDIES[remedy()], makeSystem(structure, settings()));
   const was = failed;
   network.setSystem(system);
   if (was >= 0) { // keep the same failure on show, so a slider shows its effect at once
@@ -165,8 +210,29 @@ function newBanks() {
   fillMap();
 }
 
-for (const id of ['capital', 'interbank']) $(id).addEventListener('input', rebuild);
-$('fire').addEventListener('input', () => { rebuild(); fillMap(); });
+function useRemedy() {
+  rebuild();
+  fillMap();
+  study.draw();
+}
+
+const study = startStudy({
+  now: () => ({ settings: settings(), rules: rules() }),
+  remedy,
+  use: (i) => { $('remedy').value = i; useRemedy(); },
+  show: (nextSeed, bank) => {
+    seed = nextSeed;
+    $('remedy').value = 0;
+    newBanks();
+    study.draw();
+    fail(bank);
+    $('program').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+  },
+});
+for (const id of ['capital', 'interbank']) $(id).addEventListener('input', () => { rebuild(); study.run(); });
+$('fire').addEventListener('input', () => { rebuild(); fillMap(); study.run(); });
+$('remedy').append(...REMEDIES.map(({ name }, i) => new Option(i ? name : 'Remedy: none', i)));
+$('remedy').addEventListener('change', useRemedy);
 $('reset').addEventListener('click', reset);
 $('shuffle').addEventListener('click', () => { seed++; newBanks(); });
 

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cascade, fragility, makeStructure, makeSystem } from '../contagion/model.js';
+import { cascade, CORE, fragility, makeStructure, makeSystem } from '../contagion/model.js';
+import { apply, crises, REMEDIES, tryRemedies } from '../contagion/remedies.js';
 
 const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
 const bank = (b) => ({ name: '', size: 0, lent: 0, borrowed: 0, deposits: 0, cash: 0, loans: 0, ...b });
@@ -82,4 +83,77 @@ test('more capital never makes it worse, and fire sales never make it better', (
   }
   const system = makeSystem(makeStructure(2), { capital: 0.05, interbank: 0.25 });
   assert.ok(fragility(system, { fireSale: 0.3 }) >= fragility(system, { fireSale: 0 }));
+});
+
+test('a seed means the same banks in every browser', () => {
+  // these came out the same in Node and Chrome; sorting with a random comparison once made them differ
+  const { banks, links } = makeStructure(3);
+  assert.equal(links.length, 149);
+  assert.equal(links.slice(40, 52).map((l) => `${l.from}>${l.to}`).join(' '), '5>10 11>5 5>11 1>11 11>31 12>1 12>3 1>12 12>32 13>0 13>1 13>5');
+  assert.equal(Math.round(banks.reduce((s, b) => s + b.size, 0)), 4113);
+});
+
+test('what sank a bank adds up to at least the capital it had', () => {
+  for (let seed = 1; seed <= 20; seed++) {
+    const system = makeSystem(makeStructure(seed), { capital: 0.06 });
+    const { why, failedIn } = cascade(system, seed % 6);
+    system.banks.forEach((b, i) => {
+      if (failedIn[i] < 0) { assert.equal(why[i], undefined); return; }
+      const { own, banks, prices } = why[i];
+      assert.ok(own + banks + prices >= b.equity - 1e-6, b.name);
+      assert.ok(banks > -1e-9 && banks <= b.lent + 1e-9 && prices >= 0);
+      if (i === seed % 6) close(own, 0.4 * b.loans); else assert.equal(own, 0);
+    });
+  }
+});
+
+test('balance sheets still balance with every remedy in place, and the same money is spent on capital', () => {
+  const system = makeSystem(makeStructure(4), { capital: 0.07 });
+  const equity = (s) => s.banks.reduce((sum, b) => sum + b.equity, 0);
+  for (const remedy of REMEDIES) {
+    const changed = apply(remedy, system);
+    for (const b of changed.banks) {
+      close(b.cash + b.loans + b.lent, b.size);
+      close(b.equity + b.deposits + b.borrowed, b.size);
+      assert.ok(b.deposits > 0);
+    }
+    if (/capital for|money/.test(remedy.name)) close(equity(changed) - equity(system), 0.01 * system.banks.reduce((s, b) => s + b.size, 0));
+  }
+});
+
+test('the page is right about what would stop a crisis, and how big they get', () => {
+  const [settings, rules] = [{ capital: 0.07, interbank: 0.2 }, { fireSale: 0.1 }]; // where the sliders start
+  const average = (together) => {
+    const sums = REMEDIES.map(() => ({ follow: 0, lending: 0 }));
+    for (let seed = 1; seed <= 100; seed++) tryRemedies(makeStructure(seed), settings, rules, together).forEach((r, i) => { sums[i].follow += r.follow / 100; sums[i].lending += r.lending / 100; });
+    return Object.fromEntries(REMEDIES.map(({ name }, i) => [name, sums[i]]));
+  };
+  const [one, two, three] = [1, 2, 3].map(average);
+  const [half, quarter, evenly] = ['Loans capped at half of capital', 'Loans capped at a quarter of capital', 'The same cut in lending, spread evenly'];
+  assert.equal(one[half].follow, 0);
+  assert.ok(one[evenly].follow > 0.25 && one[evenly].follow < 0.3);
+  close(one[evenly].lending, one[half].lending);
+  assert.ok(two[half].follow > 0.85 && two[quarter].follow < 0.01 && three[quarter].follow > 0.8);
+  assert.ok(one[quarter].lending < 0.5);
+  const capital = REMEDIES.filter(({ name }) => /capital for|money/.test(name)).map(({ name }) => one[name].follow);
+  assert.ok(Math.max(...capital) - Math.min(...capital) < 0.05 && Math.max(...capital) < one['Nothing changes'].follow - 0.15);
+
+  const runs = Array.from({ length: 100 }, (_, i) => crises(makeStructure(i + 1), settings, rules)).flat();
+  const share = (test) => runs.filter(test).length / runs.length;
+  assert.ok(share((c) => c.followers > 14 && c.followers < 39) < 0.03 && share((c) => c.followers === 39) > 0.5, 'all or nothing');
+  assert.ok(runs.filter((c) => c.another).every((c) => c.followers > 0));
+});
+
+test('more lending stops making it worse at about 30%, unless the first loss is held at the same number of dollars', () => {
+  const average = (interbank, same) => {
+    let sum = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      const [base, system] = [0.2, interbank].map((lent) => makeSystem(makeStructure(seed), { capital: 0.08, interbank: lent }));
+      for (let i = 0; i < CORE; i++) sum += (cascade(system, i, same ? { hit: (0.4 * base.banks[i].loans) / system.banks[i].loans } : {}).failures - 1) / 39 / CORE / 40;
+    }
+    return sum;
+  };
+  const [at10, at30, at45] = [0.1, 0.3, 0.45].map((x) => average(x));
+  assert.ok(at10 < at30 - 0.3 && at45 < at30 - 0.05, `${at10}, ${at30}, ${at45}`);
+  assert.ok(average(0.45, true) > average(0.3, true));
 });

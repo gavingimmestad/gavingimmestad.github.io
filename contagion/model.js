@@ -11,7 +11,7 @@ const NAMES = ['Basalt', 'Meridian', 'Harrow', 'Northgate', 'Sable', 'Quarry', '
   'Ember', 'Fjord', 'Garnet', 'Heath', 'Indigo', 'Juniper', 'Kestrel', 'Larch', 'Moss', 'Nettle', 'Ochre', 'Pewter',
   'Quill', 'Rowan', 'Slate', 'Thistle', 'Umber', 'Vesper', 'Willow', 'Yarrow', 'Zinc', 'Amber', 'Bracken', 'Cobalt',
   'Drift', 'Elm', 'Flint', 'Gorse', 'Hazel', 'Ivy'];
-const CORE = 6;
+export const CORE = 6; // the big banks, which come first in the list
 
 /**
  * Who the banks are and who lends to whom. Real interbank markets have a few big banks that all
@@ -30,7 +30,11 @@ export function makeStructure(seed = 1, count = 40) {
   const link = (from, to, weight) => links.push({ from, to, weight: weight * (0.5 + rand()) });
   for (let i = 0; i < CORE; i++) for (let j = 0; j < CORE; j++) if (i !== j && rand() < 0.8) link(i, j, banks[j].size);
   for (let i = CORE; i < count; i++) {
-    const partners = [...Array(CORE).keys()].sort(() => rand() - 0.5);
+    const partners = [...Array(CORE).keys()]; // shuffled by hand, because sorting at random differs between browsers
+    for (let k = CORE - 1; k > 0; k--) {
+      const j = Math.floor(rand() * (k + 1));
+      [partners[k], partners[j]] = [partners[j], partners[k]];
+    }
     for (const j of partners.slice(0, 1 + Math.floor(rand() * 3))) link(i, j, 1);
     for (const j of partners.slice(0, 1 + Math.floor(rand() * 2))) link(j, i, banks[i].size);
     if (rand() < 0.5) {
@@ -69,19 +73,22 @@ export function makeSystem(structure, { capital = 0.06, interbank = 0.2 } = {}) 
 }
 
 /**
- * Bank `first` loses `hit` of its loans. Each round finds the banks that can no longer pay, works out
- * what everyone then gets, and looks again. Returns the rounds and the final reckoning.
+ * Bank `first`, or several in a list, loses `hit` of its loans. Each round finds the banks that can no longer pay,
+ * works out what everyone then gets, and looks again. Returns the rounds, the final reckoning, and `why`: what
+ * each failed bank had lost when it ran out of capital, split into its own bad loans, loans to other banks
+ * that weren't paid back, and the falling price of the loans it kept.
  */
 export function cascade(system, first, { hit = 0.4, costs = 0.1, fireSale = 0.1 } = {}) {
   const { banks, loans } = system;
   const count = banks.length;
   const loss = new Float64Array(count);
-  loss[first] = hit * banks[first].loans;
+  for (const i of [first].flat()) loss[i] = hit * banks[i].loans;
   const allLoans = banks.reduce((sum, b) => sum + b.loans, 0);
   const failedIn = new Int16Array(count).fill(-1);
   const paid = Float64Array.from(banks, (b) => b.borrowed); // to other banks, so far assumed in full
   const assets = new Float64Array(count); // what each bank has once the payments are in
   const rounds = [];
+  const why = [];
   let sold = 0;
   for (let round = 0; ; round++) {
     const price = Math.exp((-fireSale * sold) / allLoans);
@@ -91,11 +98,16 @@ export function cascade(system, first, { hit = 0.4, costs = 0.1, fireSale = 0.1 
     for (let i = 0; i < count; i++) if (failedIn[i] < 0 && equity[i] < -1e-9 * banks[i].size) failed.push(i);
     rounds.push({ failed, price, equity: equity.map((e, i) => (failedIn[i] < 0 ? Math.max(0, e) : 0)) });
     if (!failed.length) break;
-    for (const i of failed) { failedIn[i] = round; sold += banks[i].loans; }
+    for (const i of failed) {
+      failedIn[i] = round;
+      sold += banks[i].loans;
+      const prices = banks[i].loans * (1 - price);
+      why[i] = { own: loss[i], banks: banks[i].size - assets[i] - loss[i] - prices, prices };
+    }
   }
   const depositLoss = banks.map((b, i) => (failedIn[i] < 0 ? 0 : Math.max(0, b.deposits - (1 - costs) * Math.max(0, assets[i]))));
   const total = banks.reduce((sum, b) => sum + b.size, 0);
-  return { rounds, failedIn, paid, assets, depositLoss, first,
+  return { rounds, failedIn, why, paid, assets, depositLoss, first,
     failures: failedIn.reduce((n, r) => n + (r >= 0), 0),
     failedShare: banks.reduce((sum, b, i) => sum + (failedIn[i] < 0 ? 0 : b.size), 0) / total };
 }
