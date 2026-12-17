@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>contagion · knock over a bank</title>
+    <meta name="description" content="Forty made-up banks that lend to each other. Knock one over and watch who goes with it, then change how much capital they hold." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="contagion" />
+    <meta property="og:description" content="Knock over a bank and watch who goes with it." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/contagion.jpg" />
+    <meta property="og:image:alt" content="A network of forty banks, some of them failing" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="./" aria-current="page">contagion</a>
+        <a href="../recalc/">recalc</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Banking · networks · zero dependencies</p>
+        <h1>contagion</h1>
+        <p class="lede">Forty made-up banks that lend to each other. <strong>Click one to knock it over</strong>: it loses 40% of its loans, can't pay what it owes, and the banks that lent to it take the loss. The ring round each bank is the capital it has left.</p>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The banking system">
+        <div class="net">
+          <canvas id="network" role="img" aria-label="Forty banks drawn as circles, joined by a line for every loan. The list of the most dangerous banks below does the same as clicking one."></canvas>
+          <div class="tip" id="tip" hidden></div>
+        </div>
+        <p class="net-story" id="story" aria-live="polite">Pick a bank.</p>
+        <div class="tiles">
+          <div class="tile"><p class="label">Banks that failed</p><p class="value" data-tile="failed">0</p><p class="note">of 40</p></div>
+          <div class="tile"><p class="label">Share of all bank assets</p><p class="value" data-tile="share">0%</p><p class="note" data-tile="rounds">no rounds yet</p></div>
+          <div class="tile"><p class="label">Depositors lose</p><p class="value" data-tile="deposits">$0bn</p><p class="note">before any insurance</p></div>
+          <div class="tile"><p class="label">Every bank's loans lose</p><p class="value" data-tile="price">0%</p><p class="note">marked down by fire sales</p></div>
+        </div>
+        <div class="app-bar sliders">
+          <label>Capital the banks hold <output id="capital-out"></output><input type="range" id="capital" min="2" max="14" step="0.5" value="7" /></label>
+          <label>Lent to other banks <output id="interbank-out"></output><input type="range" id="interbank" min="5" max="45" step="2.5" value="20" /></label>
+          <label>Fire sale effect <output id="fire-out"></output><input type="range" id="fire" min="0" max="30" step="1" value="10" /></label>
+          <span class="gap"></span>
+          <button type="button" class="chip" id="reset">Reset</button>
+          <button type="button" class="chip" id="shuffle">New banks</button>
+        </div>
+      </section>
+
+      <h2>The banks that matter</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Each bank fails on its own, and the bar is the share of the whole system's assets that goes with it. Big banks do the most damage, but not always in order of size: who they borrow from matters too. The bars are buttons.</p></div>
+        <figure class="chart danger">
+          <figcaption>Share of all bank assets in the banks that fail</figcaption>
+          <svg aria-label="The eight banks whose failure does the most damage"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+      </div>
+
+      <h2>Where the cliff is</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Every square is this banking system with a different amount of capital and lending. The colour is how many other banks follow, on average, when one of the six big ones fails. More capital always helps. More lending between banks spreads failures further, though past about 30% the map looks a little calmer.</p><p>That calm isn't safety: a bank that lends more to other banks has fewer loans of its own to lose. Keep the first loss at the same number of dollars and, across 40 systems like this one, more lending was worse at every step. Click a square to go there.</p></div>
+        <div class="map">
+          <canvas id="map" role="img" aria-label="A grid of capital against interbank lending. Failures spread widely when capital is low and stop when it is high."></canvas>
+          <p class="map-key"><span>none follow</span><i aria-hidden="true"></i><span>all of them</span></p>
+          <p class="app-note" id="map-note" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ul class="features">
+        <li><h3>Everyone pays at once</h3><p>What a bank can pay depends on what it is paid. The program finds the largest set of payments that is consistent for all forty at once, the clearing model of Eisenberg and Noe (2001).</p></li>
+        <li><h3>Failing costs extra</h3><p>Winding up a bank burns 10% of what it has left, about what James (1991) measured for real failures. Depositors are paid first, and other banks share what remains.</p></li>
+        <li><h3>Fire sales</h3><p>A failed bank's loans are dumped, which marks down the same loans everywhere else. That can sink a bank that never lent to it.</p></li>
+        <li><h3>Checked two ways</h3><p>The tests solve 30 systems by a second method and compare every payment. With failure costs and fire sales off, the losses have to add up to exactly the first one.</p></li>
+        <li><h3>What it leaves out</h3><p>Central banks, bailouts, deposit insurance, panicking depositors and everything that takes time. It is a model of who owes whom, not a forecast.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/contagion">The source</a> is model.js for the banks and the clearing, and view.js for the picture. Any likeness to a real bank's name is a coincidence.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>
