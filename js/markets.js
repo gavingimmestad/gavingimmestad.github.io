@@ -1,31 +1,9 @@
 // The markets section: options-pricer's volatility smiles and backtest-lab's strategies,
 // from markets.json, which tools/markets.py writes from the real tools.
-import { lineChart, niceDomain, percent } from './charts.js';
+import { fillTable, lineChart, niceDomain, onResize, percent } from './charts.js';
 
 const LIVE = '#22a9d0';
 const REF = '#9b7bff';
-
-function onResize(target, draw) {
-  let queued = false;
-  new ResizeObserver(() => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; draw(); });
-  }).observe(target);
-}
-
-function rows(panel, data) {
-  const body = panel.querySelector('tbody');
-  for (const values of data) {
-    const row = document.createElement('tr');
-    for (const v of values) {
-      const td = document.createElement(row.children.length ? 'td' : 'th');
-      td.textContent = v;
-      row.append(td);
-    }
-    body.append(row);
-  }
-}
 
 const tile = (panel, name, value, note) => {
   const t = panel.querySelector(`[data-tile="${name}"]`);
@@ -69,7 +47,7 @@ function smile(panel, s) {
   slider.addEventListener('input', draw);
   draw();
   onResize(panel, draw);
-  rows(panel, s.strikes.filter((_, i) => i % 4 === 0).map((k) => [String(k), ...s.heston.map((h) => vp(h.vols[at(k)])), vp(s.merton[at(k)])]));
+  fillTable(panel, s.strikes.filter((_, i) => i % 4 === 0).map((k) => [String(k), ...s.heston.map((h) => vp(h.vols[at(k)])), vp(s.merton[at(k)])]));
 }
 
 function backtest(panel, b) {
@@ -112,7 +90,7 @@ function backtest(panel, b) {
   }
   draw();
   onResize(panel, draw);
-  rows(panel, b.strategies.map((s) => [s.name, percent(s.cagr, 1), percent(s.volatility, 1), s.sharpe.toFixed(2),
+  fillTable(panel, b.strategies.map((s) => [s.name, percent(s.cagr, 1), percent(s.volatility, 1), s.sharpe.toFixed(2),
     percent(s.max_drawdown, 1)]));
 }
 

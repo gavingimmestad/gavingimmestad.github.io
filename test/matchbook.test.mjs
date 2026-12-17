@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { random } from '../js/random.js';
-import { bench } from '../matchbook/bench.js';
+import { bench, growth, ListBook } from '../matchbook/bench.js';
 import { BUY, Book, SELL } from '../matchbook/engine.js';
+import { buying, informed, news } from '../matchbook/experiments.js';
 import { INFORMED, MAKER, Market, NOISE, YOU } from '../matchbook/market.js';
+import results from '../matchbook/results.js';
+import { replay } from '../matchbook/steps.js';
 
 /** The obvious, slow order book: a list, sorted afresh for every trade. */
 class SlowBook {
@@ -117,4 +120,36 @@ test('the market conserves shares and cash, and its price follows the hidden val
 test('the benchmark trades and finishes', () => {
   const { count, trades, ms } = bench(50_000);
   assert.ok(count === 50_000 && trades > 1000 && ms > 0);
+});
+
+test('the charts still match the code: running some of the experiments again gives the same answers', () => {
+  const near = (a, b, error, what) => assert.ok(Math.abs(a - b) < 4 * error, `${what}: ${a} now, ${b} on the page`);
+  const { news: n, informed: f, buying: b } = results;
+  for (const i of [0, 4]) { // fewer runs than the page's, so the error is bigger by the square root
+    const now = news(n.cents[i], 200);
+    near(now.maker, n.maker[i], n.error[i] * Math.sqrt(1000 / 200), `${n.cents[i]} cents of news`);
+  }
+  for (const i of [0, 4]) near(informed(f.rate[i], 20).spread, f.spread[i], f.error[i] * Math.sqrt(100 / 20), `spread with ${f.rate[i]} looks a second`);
+  const { qty, impact, error } = b.orders[2];
+  for (const i of [0, 5]) near(buying(qty, b.pieces[i], 40).impact, impact[i], error[i] * Math.sqrt(300 / 40), `${qty} shares in ${b.pieces[i]} pieces`);
+});
+
+test('the six steps on the page trade what their captions say', () => {
+  const steps = Array.from({ length: 6 }, (_, i) => replay(i));
+  assert.deepEqual(steps.map((s) => s.trades.map((t) => [t.with, t.qty, t.level])), [[], [], [['A', 100, 3], ['B', 50, 4]], [], [['F', 100, 1], ['H', 100, 1]], [['J', 50, 1]]]);
+  assert.deepEqual([...steps[1].after].filter(([, o]) => o.level === 1).map(([name]) => name), ['E', 'F', 'H']);
+  assert.equal(steps[4].after.get('J').qty, 200);
+});
+
+test('the sorted list it is timed against keeps the same order as the book', () => {
+  const [book, list] = [new Book(), new ListBook()];
+  const queue = [];
+  book.onTrade = (price, qty, maker) => queue.push(maker);
+  const rand = random(5);
+  const ids = Array.from({ length: 400 }, (_, i) => { const price = 10_000 + Math.floor(rand() * 40); return [book.limit(SELL, price, 1, i), list.limit(SELL, price, 1)]; });
+  for (let i = 0; i < 400; i += 3) { assert.ok(book.cancel(ids[i][0]) && list.cancel(ids[i][1])); assert.equal(list.cancel(ids[i][1]), false); }
+  const want = list.sides[SELL].map((key) => ids.findIndex(([, id]) => list.orders.get(id)?.key === key));
+  book.market(BUY, 1000);
+  assert.deepEqual(queue, want);
+  assert.ok(growth(new Book(), 100, 600) > 0 && growth(new ListBook(), 100, 600) > 0);
 });

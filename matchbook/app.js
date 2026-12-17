@@ -27,7 +27,8 @@ function report() {
   const { best, resting } = market.book;
   const you = market.accounts[YOU];
   tile.price.textContent = `$${(market.mid * TICK).toFixed(3)}`;
-  tile.spread.textContent = `spread ${best[SELL] - best[BUY]}¢`;
+  const recent = market.columns.slice(-100); // ten seconds
+  tile.spread.textContent = `spread ${best[SELL] - best[BUY]}¢, ${(recent.reduce((sum, c) => sum + c.ask - c.bid, 0) / recent.length).toFixed(1)}¢ on average`;
   tile.shares.textContent = whole(you.shares);
   tile.waiting.textContent = market.mine.size ? `${market.mine.size} order${market.mine.size > 1 ? 's' : ''} waiting` : 'no orders waiting';
   showProfit(tile.profit, market.profit(YOU));
@@ -62,7 +63,7 @@ function act(name) {
 }
 for (const name of Object.keys(actions)) button[name].addEventListener('click', () => act(name));
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target.closest('button, a')) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.target !== document.body) return; // a focused control keeps its own keys
   const name = { b: 'buy', s: 'sell', ' ': 'pause' }[e.key];
   if (!name) return;
   e.preventDefault();
@@ -85,6 +86,9 @@ canvas.addEventListener('click', (e) => {
   tape.draw(market);
 });
 
+const informed = document.getElementById('informed-rate');
+informed.addEventListener('change', () => { market.informed = Number(informed.value); });
+
 let last = performance.now();
 let reported = 0;
 let visible = true;
@@ -103,16 +107,3 @@ report();
 tape.draw(market);
 requestAnimationFrame(frame);
 addEventListener('resize', () => tape.draw(market));
-
-const benchButton = document.getElementById('bench');
-const result = document.getElementById('bench-result');
-benchButton.addEventListener('click', () => {
-  benchButton.disabled = true;
-  result.textContent = 'Running…';
-  const worker = new Worker(new URL('bench.js', import.meta.url), { type: 'module' });
-  const finish = (text) => { result.textContent = text; benchButton.disabled = false; worker.terminate(); };
-  worker.onmessage = ({ data: { count, trades, ms } }) => finish(
-    `${(count / ms / 1000).toFixed(1)} million orders a second: ${Math.round((ms * 1e6) / count)} nanoseconds each, with ${whole(trades)} trades along the way.`);
-  worker.onerror = () => finish('The test could not run in this browser.');
-  worker.postMessage(null);
-});

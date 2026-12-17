@@ -1,37 +1,11 @@
 // The banking section: bank-alm's rate shocks and credit-risk's loss tail, drawn from
 // finance.json, which tools/finance.py writes from the real tools.
-import { barChart, lineChart, money, niceDomain, percent } from './charts.js';
+import { barChart, fillTable, lineChart, money, niceDomain, onResize, percent } from './charts.js';
 
 const LIVE = '#22a9d0'; // validated against the panel surface with the violet below
 const REF = '#9b7bff';
 const MUTED = '#4a5063';
 const OUTLIER = -0.15;
-
-function cell(row, text) {
-  const td = document.createElement(row.children.length ? 'td' : 'th');
-  td.textContent = text;
-  row.append(td);
-}
-
-function table(panel, rows) {
-  const body = panel.querySelector('tbody');
-  body.replaceChildren();
-  for (const values of rows) {
-    const row = document.createElement('tr');
-    for (const v of values) cell(row, v);
-    body.append(row);
-  }
-}
-
-/** Redraws on resize, once a frame at most. */
-function onResize(target, draw) {
-  let queued = false;
-  new ResizeObserver(() => {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => { queued = false; draw(); });
-  }).observe(target);
-}
 
 function rates(panel, bank) {
   const controls = panel.querySelector('.fin-controls');
@@ -93,7 +67,7 @@ function rates(panel, bank) {
     tiles.test.classList.toggle('fail', fails);
   }
 
-  table(panel, bank.scenarios.map((s) => [s.name, money(s.delta_eve, true), percent(s.share, 1, true),
+  fillTable(panel, bank.scenarios.map((s) => [s.name, money(s.delta_eve, true), percent(s.share, 1, true),
     s.share < OUTLIER ? 'fails' : 'passes']));
   draw();
   onResize(panel, draw);
@@ -133,7 +107,7 @@ function credit(panel, c) {
   }
 
   slider.addEventListener('input', draw);
-  table(panel, c.runs.map((r) => [label(r), money(r.el), money(r.var), money(r.es), money(r.capital),
+  fillTable(panel, c.runs.map((r) => [label(r), money(r.el), money(r.var), money(r.es), money(r.capital),
     percent(r.capital / c.formula.capital - 1, 0, true)]));
   draw();
   onResize(panel, draw);

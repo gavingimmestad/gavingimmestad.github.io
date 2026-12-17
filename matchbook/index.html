@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>matchbook · an exchange in your browser</title>
-    <meta name="description" content="A stock exchange's matching engine, running live in the page with simulated traders. Trade against them, or time it on your own machine." />
+    <meta name="description" content="A stock exchange's matching engine, running live in the page with simulated traders. Trade against them, see what news costs a market maker, or time it on your own machine." />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#05060a" />
     <meta name="referrer" content="no-referrer" />
@@ -17,6 +17,7 @@
     <link rel="stylesheet" href="../site.css" />
     <link rel="stylesheet" href="../apps.css" />
     <script type="module" src="app.js"></script>
+    <script type="module" src="lab.js"></script>
   </head>
   <body class="app">
     <a class="skip" href="#program">Skip to the program</a>
@@ -34,6 +35,7 @@
         <p class="eyebrow">Markets · JavaScript · zero dependencies</p>
         <h1>matchbook</h1>
         <p class="lede">The matching engine at the heart of a stock exchange, running in this page with a few hundred simulated orders waiting on it at any moment. Brighter means more shares waiting at that price. Circles are trades. Yours have a white ring.</p>
+        <nav class="toc" aria-label="On this page"><a href="#one-trade">Inside one trade</a><a href="#news-title">News</a><a href="#informed-title">Informed traders</a><a href="#buying-title">Big orders</a><a href="#speed">Speed</a><a href="#how">How it works</a></nav>
       </div>
 
       <section class="app-panel" id="program" aria-label="The live market">
@@ -43,8 +45,11 @@
           <button type="button" class="chip sell" data-do="sell" title="s">Sell 100 now</button>
           <button type="button" class="chip buy" data-do="bid">Bid 100</button>
           <button type="button" class="chip sell" data-do="offer">Offer 100</button>
-          <button type="button" class="chip" data-do="cancel" disabled>Cancel my orders</button>
-          <span class="gap"></span>
+          <button type="button" class="chip" data-do="cancel" disabled>Cancel orders</button>
+          <span class="row-end"></span>
+          <label class="chip select"><span class="visually-hidden">Informed traders</span>
+            <select id="informed-rate"><option value="0">Informed: none</option><option value="2">Informed: few</option><option value="8" selected>Informed: some</option><option value="32">Informed: many</option></select>
+          </label>
           <button type="button" class="chip" data-do="good">Good news</button>
           <button type="button" class="chip" data-do="bad">Bad news</button>
           <button type="button" class="chip" data-do="fast" aria-pressed="false">5× speed</button>
@@ -60,22 +65,82 @@
       </section>
       <p class="app-note">Click a price in the book on the right to leave an order there, or use the buttons: <strong>Bid</strong> and <strong>Offer</strong> join the queue at the best price. <kbd>b</kbd> buys, <kbd>s</kbd> sells, <kbd>space</kbd> pauses. The stock is made up.</p>
 
-      <h2>How fast is it?</h2>
-      <div class="fin">
-        <div class="fin-head"><p>This runs two million orders through the engine on your own machine: 45% new orders, 45% cancels and 10% that trade, because most orders on a real exchange are cancelled.</p></div>
-        <div class="fin-controls"><button type="button" class="btn primary" id="bench">Time it here</button></div>
-        <p class="lede" id="bench-result" aria-live="polite"></p>
+      <h2 id="one-trade">Inside one trade</h2>
+      <div class="fin" id="steps">
+        <div class="fin-head"><p>The same engine with seven orders in it, so you can follow every one. Each block is somebody's order, and the one on the left is first in line. Crossed-out blocks are the shares that just left.</p></div>
+        <div class="fin-controls" role="group" aria-label="Steps"></div>
+        <ol class="book" aria-label="The orders waiting at each price"></ol>
+        <p class="lede" aria-live="polite"></p>
+        <p class="book-trades"></p>
       </div>
 
-      <h2>How it works</h2>
+      <h2 id="news-title">What news costs the market maker</h2>
+      <div class="fin" id="news">
+        <div class="fin-head"><p>The market maker offers to buy and sell at any moment and lives off the gap between the two. That works until somebody knows more than it does. Here news changes what the stock is worth, and only the informed traders hear it. Each bar is what the market maker makes over the next five seconds, averaged over 1,000 simulated markets. Click one for the rest of the story.</p></div>
+        <figure class="chart">
+          <figcaption>The market maker's next five seconds, by size of the news</figcaption>
+          <svg aria-label="What the market maker makes in the five seconds after news of each size"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <p class="lede" aria-live="polite"></p>
+        <details class="fin-table"><summary>The numbers</summary>
+          <table><thead><tr><th>News</th><th>Market maker</th><th>Standard error</th><th>Runs it loses</th><th>Informed</th><th>Noise</th><th>Widest spread</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="informed-title">Who pays for an accurate price?</h2>
+      <div class="fin" id="informed">
+        <div class="fin-head"><p>Informed traders are expensive to have around. The more often they look for a wrong price, the wider the spread gets, because they eat the best orders and the market maker steps back. Glosten and Milgrom explained why in 1985. But without them nothing ties the price to what the stock is worth, and within about a minute it's an average of 34¢ away. So everyone who trades pays a little more, and gets a price that means something.</p><p>Try it in the market at the top: set the informed traders to none, then break some news. Nothing happens.</p></div>
+        <div class="fin-charts two">
+          <figure class="chart spread"><figcaption>The average spread</figcaption><svg tabindex="0" role="img" aria-label="The spread widens from 1.6 cents with no informed traders to 2.7 cents with many"></svg><div class="tip" hidden></div></figure>
+          <figure class="chart off"><figcaption>How far the price is from what the stock is worth</figcaption><svg tabindex="0" role="img" aria-label="The price is 34 cents off with no informed traders and under 2 cents off with many"></svg><div class="tip" hidden></div></figure>
+        </div>
+        <details class="fin-table"><summary>The numbers</summary>
+          <table><thead><tr><th>Looks a second</th><th>Average spread</th><th>Standard error</th><th>Price is off by</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="buying-title">Buying a lot, quickly or slowly</h2>
+      <div class="fin" id="buying">
+        <div class="fin-head"><p>Buy 2,000 shares here at once, about a third of everything on offer, and you run through the cheap orders and pay for it. Split them up and new sellers arrive between the pieces, but the price wanders while you wait. Almgren and Chriss (2000) turned that trade-off into a theory, and it's why funds spread big orders over a day.</p><p>Every point is 300 markets, each run twice from the same seed: once with the buyer and once without. The difference is exactly what the buying did.</p></div>
+        <div class="fin-controls" role="group" aria-label="How many shares to buy"></div>
+        <figure class="chart">
+          <figcaption>The cost a share, by how many pieces the order is split into</figcaption>
+          <ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>what your own buying adds</li><li><span class="key" style="--c: #9b7bff"></span>how far luck moves the price, either way</li></ul>
+          <svg tabindex="0" role="img" aria-label="Splitting an order makes it cheaper, but leaves more to luck"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <p class="lede" aria-live="polite"></p>
+        <details class="fin-table"><summary>The numbers</summary>
+          <table><thead><tr><th>Pieces</th><th>Your own buying adds</th><th>Luck, either way</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="speed">How fast is it?</h2>
+      <div class="fin">
+        <div class="fin-head"><p>The button runs two million orders through the engine on your own machine: 45% new orders, 45% cancels and 10% that trade, because most orders on a real exchange are cancelled. Then it adds and cancels orders while more and more others are waiting, in this engine and in the obvious design, one sorted list a side.</p></div>
+        <div class="fin-controls"><button type="button" class="btn primary" id="bench">Time it on your machine</button></div>
+        <p class="lede" id="bench-result" aria-live="polite">On the laptop it was written on: 17.2 million orders a second, or 58 nanoseconds each, with 395,735 trades along the way.</p>
+        <div class="fin-table" id="growth">
+          <table>
+            <caption id="growth-title">On the laptop it was written on, nanoseconds for a new order or a cancel</caption>
+            <thead><tr><th>Orders waiting</th><th>This engine</th><th>One sorted list</th></tr></thead>
+            <tbody><tr><th>100</th><td>45</td><td>140</td></tr><tr><th>1,000</th><td>39</td><td>195</td></tr><tr><th>10,000</th><td>42</td><td>450</td></tr><tr><th>100,000</th><td>56</td><td>4,255</td></tr></tbody>
+          </table>
+        </div>
+        <p class="app-note">The list finds the right place quickly, but everything behind it then has to shuffle along, so it slows down as the book fills. Here an order is joined to its neighbours and nothing else moves.</p>
+      </div>
+
+      <h2 id="how">How it works</h2>
       <ul class="features">
         <li><h3>Nothing to clean up</h3><p>Each order is a slot in some typed arrays, chained into a queue at its price. Adding, matching and cancelling never allocate memory, and a cancel goes straight to its order.</p></li>
+        <li><h3>Old numbers can't do harm</h3><p>Slots are reused, so an order's number also counts how often its slot has been. A late cancel for an order that has already traded finds nothing, instead of cancelling a stranger's.</p></li>
         <li><h3>Checked against the obvious</h3><p>The tests send 30,000 random orders to this book and to a slow one that re-sorts a plain list for every trade. Every trade has to match, and so do the shares at every price.</p></li>
         <li><h3>Who you're trading with</h3><p>Noise traders buy and sell at random. Informed traders know what the stock is worth. The market maker knows neither: it leans its prices away from what it holds, and steps back when the trading turns one-sided.</p></li>
-        <li><h3>Try the news</h3><p>Only the informed traders hear it, and they trade with whoever is slow to move. Over 300 simulated runs, the market maker made about $3 in a quiet five seconds and lost about $46 in the five after 40 cents of news.</p></li>
+        <li><h3>The charts are tested too</h3><p>One program runs every experiment on this page and saves the answers. The tests run some of them again and fail if the code has moved on and the charts haven't.</p></li>
         <li><h3>What it leaves out</h3><p>Real exchanges add opening auctions, hidden orders, fees, risk checks and networks. This is only the core: price-time priority, limit and market orders, and cancels.</p></li>
       </ul>
-      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/matchbook">The source</a> is engine.js for the book, market.js for the traders and view.js for the picture.</p>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/matchbook">The source</a> is engine.js for the book, market.js for the traders, experiments.js for the charts and view.js for the picture.</p>
     </main>
 
     <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>

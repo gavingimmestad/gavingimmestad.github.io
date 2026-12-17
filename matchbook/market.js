@@ -15,8 +15,10 @@ const STEP = 0.02; // seconds between decisions
 const WHEEL = 1024; // the noise orders to cancel, filed under the column they expire in
 
 export class Market {
-  constructor(seed = 1) {
+  /** `informed` is how many times a second somebody who knows what the stock is worth looks for a wrong price. */
+  constructor(seed = 1, { informed = 8 } = {}) {
     this.rand = random(seed);
+    this.informed = informed;
     this.time = 0;
     this.owed = 0; // time asked for but not yet run
     this.value = START;
@@ -82,7 +84,7 @@ export class Market {
 
     for (let n = this.#arrivals(60); n > 0; n--) this.#noiseOrder();
     for (let n = this.#arrivals(9); n > 0; n--) book.market(rand() < 0.5 ? BUY : SELL, this.#size(4), NOISE);
-    if (rand() < 8 * STEP) this.#informed();
+    if (rand() < this.informed * STEP) this.#informed();
     if (this.ticks % 10 === 0) this.#quote();
     if (this.ticks % Math.round(COLUMN / STEP)) return;
     const due = this.wheel[(this.ticks * STEP / COLUMN + 0.5 | 0) % WHEEL];

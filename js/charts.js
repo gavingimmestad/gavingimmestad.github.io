@@ -89,6 +89,29 @@ function showTip(figure, x, y, title, rows) {
   tip.style.top = `${plot.top - box.top + Math.max(0, y - tip.offsetHeight / 2)}px`;
 }
 
+/** Fills a table's body. The first value in each row is its heading. */
+export function fillTable(root, rows) {
+  root.querySelector('tbody').replaceChildren(...rows.map((values) => {
+    const row = document.createElement('tr');
+    row.append(...values.map((v, i) => {
+      const cell = document.createElement(i ? 'td' : 'th');
+      cell.textContent = v;
+      return cell;
+    }));
+    return row;
+  }));
+}
+
+/** Redraws on resize, once a frame at most. */
+export function onResize(target, draw) {
+  let queued = false;
+  new ResizeObserver(() => {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; draw(); });
+  }).observe(target);
+}
+
 const hideTip = (figure) => { figure.querySelector('.tip').hidden = true; };
 
 /**
@@ -172,7 +195,7 @@ export function barChart(figure, o) {
   const narrowAt = 480;
   const { svg, width, height } = canvas(figure, (w) => (w < narrowAt ? 50 + o.rows.length * 46 : o.height ?? 270));
   const narrow = width < narrowAt;
-  const m = { top: 24, right: 14, bottom: 26, left: narrow ? 14 : 112 };
+  const m = { top: 24, right: 14, bottom: 26, left: narrow ? 14 : o.left ?? 112 };
   const sx = linear(o.domain, [m.left, width - m.right]);
   const band = (height - m.top - m.bottom) / o.rows.length;
   const thick = Math.min(narrow ? 16 : 20, band * (narrow ? 0.4 : 0.62));
@@ -185,7 +208,7 @@ export function barChart(figure, o) {
   el(svg, 'line', { class: 'axis', x1: x0, x2: x0, y1: m.top - 6, y2: height - m.bottom });
   if (o.threshold) {
     const x = sx(o.threshold.value);
-    el(svg, 'line', { class: 'threshold', x1: x, x2: x, y1: m.top - 10, y2: height - m.bottom });
+    el(svg, 'line', { class: o.threshold.className ?? 'threshold', x1: x, x2: x, y1: m.top - 10, y2: height - m.bottom });
     el(svg, 'text', { class: 'marker-label', x: x + 6, y: m.top - 12 }, o.threshold.label);
   }
   o.rows.forEach((row, i) => {
@@ -194,7 +217,7 @@ export function barChart(figure, o) {
       'aria-pressed': String(row.selected), 'aria-label': `${row.label}: ${o.valueFormat(row.value)}${row.warn ? ', over the line' : ''}` });
     el(g, 'rect', { class: 'hit', x: 0, y: m.top + i * band, width, height: band, rx: 6 });
     const label = narrow
-      ? el(g, 'text', { class: 'row-label', x: m.left, y: y - 7 })
+      ? el(g, 'text', { class: 'row-label', x: m.left + (x0 === m.left ? 5 : 0), y: y - 7 }) // clear of the axis
       : el(g, 'text', { class: 'row-label', x: m.left - 12, y: y + thick / 2 + 4, 'text-anchor': 'end' });
     if (row.warn) el(label, 'tspan', { class: 'warn' }, '⚠ ');
     label.append(row.label);
