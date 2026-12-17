@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>matchbook · an exchange in your browser</title>
+    <meta name="description" content="A stock exchange's matching engine, running live in the page with simulated traders. Trade against them, or time it on your own machine." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="matchbook" />
+    <meta property="og:description" content="A stock exchange's matching engine, live in your browser." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/matchbook.jpg" />
+    <meta property="og:image:alt" content="A heat map of orders waiting on a simulated stock exchange" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="./" aria-current="page">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../recalc/">recalc</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Markets · JavaScript · zero dependencies</p>
+        <h1>matchbook</h1>
+        <p class="lede">The matching engine at the heart of a stock exchange, running in this page with a few hundred simulated orders waiting on it at any moment. Brighter means more shares waiting at that price. Circles are trades. Yours have a white ring.</p>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The live market">
+        <canvas id="tape" style="height: min(500px, 62vh)" role="img" aria-label="A heat map of the shares waiting at each price over time, with every trade as a circle and the current order book on the right. The numbers are in the tiles below."></canvas>
+        <div class="app-bar" role="toolbar" aria-label="Trade and control the market">
+          <button type="button" class="chip buy" data-do="buy" title="b">Buy 100 now</button>
+          <button type="button" class="chip sell" data-do="sell" title="s">Sell 100 now</button>
+          <button type="button" class="chip buy" data-do="bid">Bid 100</button>
+          <button type="button" class="chip sell" data-do="offer">Offer 100</button>
+          <button type="button" class="chip" data-do="cancel" disabled>Cancel my orders</button>
+          <span class="gap"></span>
+          <button type="button" class="chip" data-do="good">Good news</button>
+          <button type="button" class="chip" data-do="bad">Bad news</button>
+          <button type="button" class="chip" data-do="fast" aria-pressed="false">5× speed</button>
+          <button type="button" class="chip" data-do="pause" aria-pressed="false" title="space">Pause</button>
+        </div>
+        <div class="tiles">
+          <div class="tile"><p class="label">Price</p><p class="value" data-tile="price"></p><p class="note" data-tile="spread"></p></div>
+          <div class="tile"><p class="label">Your shares</p><p class="value" data-tile="shares"></p><p class="note" data-tile="waiting"></p></div>
+          <div class="tile"><p class="label">Your profit</p><p class="value" data-tile="profit"></p><p class="note">shares valued at the price</p></div>
+          <div class="tile"><p class="label">Market maker's profit</p><p class="value" data-tile="maker"></p><p class="note" data-tile="inventory"></p></div>
+          <div class="tile"><p class="label">Shares traded</p><p class="value" data-tile="volume"></p><p class="note" data-tile="resting"></p></div>
+        </div>
+      </section>
+      <p class="app-note">Click a price in the book on the right to leave an order there, or use the buttons: <strong>Bid</strong> and <strong>Offer</strong> join the queue at the best price. <kbd>b</kbd> buys, <kbd>s</kbd> sells, <kbd>space</kbd> pauses. The stock is made up.</p>
+
+      <h2>How fast is it?</h2>
+      <div class="fin">
+        <div class="fin-head"><p>This runs two million orders through the engine on your own machine: 45% new orders, 45% cancels and 10% that trade, because most orders on a real exchange are cancelled.</p></div>
+        <div class="fin-controls"><button type="button" class="btn primary" id="bench">Time it here</button></div>
+        <p class="lede" id="bench-result" aria-live="polite"></p>
+      </div>
+
+      <h2>How it works</h2>
+      <ul class="features">
+        <li><h3>Nothing to clean up</h3><p>Each order is a slot in some typed arrays, chained into a queue at its price. Adding, matching and cancelling never allocate memory, and a cancel goes straight to its order.</p></li>
+        <li><h3>Checked against the obvious</h3><p>The tests send 30,000 random orders to this book and to a slow one that re-sorts a plain list for every trade. Every trade has to match, and so do the shares at every price.</p></li>
+        <li><h3>Who you're trading with</h3><p>Noise traders buy and sell at random. Informed traders know what the stock is worth. The market maker knows neither: it leans its prices away from what it holds, and steps back when the trading turns one-sided.</p></li>
+        <li><h3>Try the news</h3><p>Only the informed traders hear it, and they trade with whoever is slow to move. Over 300 simulated runs, the market maker made about $3 in a quiet five seconds and lost about $46 in the five after 40 cents of news.</p></li>
+        <li><h3>What it leaves out</h3><p>Real exchanges add opening auctions, hidden orders, fees, risk checks and networks. This is only the core: price-time priority, limit and market orders, and cancels.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/matchbook">The source</a> is engine.js for the book, market.js for the traders and view.js for the picture.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

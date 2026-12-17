@@ -1,0 +1,87 @@
+/* The program pages: matchbook, contagion and recalc. Everything else comes from site.css. */
+.app-main { padding-top: clamp(96px, 14vh, 140px); }
+.app-main h1 {
+  width: fit-content;
+  font: 700 clamp(2.4rem, 6vw, 4rem)/1.05 var(--mono);
+  letter-spacing: -0.05em;
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.app-main h2 { margin-top: clamp(56px, 9vh, 90px); font-size: clamp(1.5rem, 3vw, 2rem); }
+.nav nav a[aria-current] { color: var(--text); }
+.app-panel {
+  margin-top: 32px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: #090b11;
+  box-shadow: 0 40px 120px -60px rgba(94, 231, 255, 0.3), 0 30px 80px -60px rgba(255, 106, 213, 0.35);
+}
+.app-panel canvas { display: block; width: 100%; }
+.app-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); }
+.app-bar .gap { flex: 1; min-width: 12px; }
+.app-bar .chip, .app-panel .chip { backdrop-filter: none; }
+.chip:disabled { opacity: 0.45; cursor: default; }
+.chip.buy { border-color: rgba(94, 231, 255, 0.5); }
+.chip.sell { border-color: rgba(255, 106, 213, 0.5); }
+.app-panel .tiles { padding: 14px; border-top: 1px solid var(--border); gap: 10px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.app-panel .tile .value { font-size: 1.3rem; font-variant-numeric: tabular-nums; }
+.app-note { margin-top: 14px; color: var(--faint); font-size: 0.88rem; line-height: 1.6; max-width: 80ch; }
+.good { color: #5ee7ff; }
+.bad { color: #ff8fa3; }
+
+@media (max-width: 780px) {
+  .app .nav nav { display: flex; gap: 14px; }
+  .app .nav nav a { font-size: 0.78rem; }
+}
+
+/* contagion */
+.net { position: relative; background: radial-gradient(60% 70% at 50% 50%, rgba(155, 123, 255, 0.1), transparent); }
+.net canvas { height: min(600px, 74vh); touch-action: manipulation; }
+.net .tip { z-index: 3; }
+.net-story { padding: 14px 18px; border-top: 1px solid var(--border); font-size: 1.02rem; }
+.sliders { gap: 14px 28px; }
+.sliders label { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; flex: 1 1 200px; font-size: 0.88rem; color: var(--muted); }
+.sliders output { font: 600 0.88rem var(--mono); color: var(--text); }
+.sliders input { grid-column: 1 / -1; width: 100%; margin: 0; accent-color: #22a9d0; }
+.map canvas { display: block; width: 100%; max-width: 860px; cursor: pointer; }
+.map-key { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
+.map-key i { width: 160px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(16, 19, 30), rgb(70, 40, 120), rgb(190, 55, 150), rgb(255, 130, 190), rgb(255, 235, 245)); }
+
+/* recalc */
+.sheet-tabs { border-top: 0; }
+.sheet-tabs .tabs { display: contents; }
+.sheet-about { padding: 0 18px 14px; color: var(--muted); font-size: 0.92rem; line-height: 1.55; }
+.formula-bar { display: flex; align-items: center; border-top: 1px solid var(--border); background: #0c0f17; }
+.formula-bar span { flex: none; min-width: 74px; padding: 0 12px; font: 600 0.82rem var(--mono); color: var(--faint); text-align: center; }
+.formula-bar input { flex: 1; min-width: 0; padding: 11px 14px; border: 0; border-left: 1px solid var(--border); background: none; color: var(--text); font: 0.92rem var(--mono); }
+.formula-bar input:focus { outline: 2px solid var(--c1); outline-offset: -2px; }
+.grid { position: relative; height: min(620px, 66vh); overflow: auto; border-top: 1px solid var(--border); overscroll-behavior: contain; scrollbar-color: #2a3050 transparent; }
+.grid:focus { outline: none; }
+.grid table { border-collapse: separate; border-spacing: 0; table-layout: fixed; font-size: 0.82rem; font-variant-numeric: tabular-nums; user-select: none; cursor: cell; }
+.grid th { position: sticky; z-index: 2; background: #10131d; color: var(--faint); font: 500 0.72rem var(--mono); text-align: center; border: solid rgba(255, 255, 255, 0.06); border-width: 0 1px 1px 0; }
+.grid thead th { top: 0; height: 28px; }
+.grid tbody th { left: 0; }
+.grid thead th:first-child { left: 0; z-index: 3; }
+.grid td { position: relative; height: 27px; padding: 0 8px; white-space: pre; border: solid rgba(255, 255, 255, 0.045); border-width: 0 1px 1px 0; color: #d5d9e6; }
+.grid td:not(:empty) { background-color: #090b11; } /* text spills over empty neighbours only */
+.grid td.num { text-align: right; }
+.grid td.title { font-size: 1.02rem; font-weight: 700; color: var(--text); }
+.grid td.head { color: #9aa2bb; font-weight: 600; }
+.grid td.input { color: #6fb7ff; }
+.grid td.strong { color: #fff; font-weight: 700; }
+.grid td.err, .grid td.error { color: #ff8fa3; }
+.grid td.uses { box-shadow: inset 0 0 0 1px #3d9bff; background-image: linear-gradient(rgba(61, 155, 255, 0.12), rgba(61, 155, 255, 0.12)); }
+.grid td.readers { box-shadow: inset 0 0 0 1px rgba(255, 106, 213, 0.75); background-image: linear-gradient(rgba(255, 106, 213, 0.1), rgba(255, 106, 213, 0.1)); }
+.grid td.picked { background-image: linear-gradient(rgba(94, 231, 255, 0.13), rgba(94, 231, 255, 0.13)); }
+.grid td.at { box-shadow: inset 0 0 0 2px rgba(94, 231, 255, 0.55); }
+.grid:focus td.at, .grid td.editing { box-shadow: inset 0 0 0 2px var(--c1); }
+.grid td.editing { z-index: 1; background: #0c1420; color: var(--text); text-align: left; font-family: var(--mono); }
+@media (max-width: 640px) { .grid table { font-size: 0.75rem; } .grid td { padding: 0 6px; } }
+.sheet-status { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 20px; min-height: 40px; padding: 11px 16px; border-top: 1px solid var(--border); color: var(--muted); font: 0.8rem var(--mono); }
+.key-uses { color: #6fb7ff; }
+.key-readers { color: #ff8fdf; }
+.app-note kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; font: 0.8em var(--mono); color: var(--muted); }
+.app-main code { font: 0.9em var(--mono); color: var(--text); }
