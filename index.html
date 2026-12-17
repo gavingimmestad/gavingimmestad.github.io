@@ -10,16 +10,20 @@
     <meta name="referrer" content="no-referrer" />
     <meta property="og:title" content="z² + c" />
     <meta property="og:description" content="Fractals, finance and terminals. The background is a live deep zoom." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/home.jpg" />
+    <meta property="og:image:alt" content="A fractal drawn in coloured text behind the site's title" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%235ee7ff'/%3E%3Cstop offset='.5' stop-color='%239b7bff'/%3E%3Cstop offset='1' stop-color='%23ff6ad5'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='%2305060a'/%3E%3Ccircle cx='38' cy='32' r='14' fill='url(%23g)'/%3E%3Ccircle cx='19' cy='32' r='7' fill='url(%23g)'/%3E%3Ccircle cx='9' cy='32' r='2.5' fill='url(%23g)'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="site.css" />
     <script type="module" src="js/main.js"></script>
   </head>
   <body>
-    <a class="skip" href="#mandelbrot">Skip to content</a>
+    <a class="skip" href="#programs">Skip to content</a>
 
     <header class="nav" id="nav">
       <a class="brand" href="#top" aria-label="z squared plus c, back to the top">z<sup>2</sup>+c</a>
       <nav aria-label="Sections">
+        <a href="#programs">programs</a>
         <a href="#mandelbrot">mandelbrot</a>
         <a href="#undersleep">undersleep</a>
         <a href="#banking">banking</a>
@@ -66,6 +70,37 @@
     </section>
 
     <main>
+      <section class="section" id="programs" aria-labelledby="programs-title">
+        <div class="section-head">
+          <p class="eyebrow">Running right now</p>
+          <h2 id="programs-title">Three programs you can use here</h2>
+          <p class="lede">A stock exchange, a banking crisis and a spreadsheet, each live below on its own engine. Open one to take over. There's nothing to install, and nothing you do leaves your browser.</p>
+        </div>
+        <ul class="cards programs">
+          <li class="card">
+            <div class="live" aria-hidden="true"><canvas data-live="matchbook"></canvas></div>
+            <h3>matchbook</h3>
+            <p>A stock exchange's matching engine, with simulated traders to trade against. Leave an order, break some news, and watch who loses money on it. It gets through millions of orders a second, and a button times it on your own machine.</p>
+            <p class="stack">JavaScript · markets · simulation</p>
+            <a class="card-link" href="matchbook/">Open the market <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="live" aria-hidden="true"><canvas data-live="contagion"></canvas></div>
+            <h3>contagion</h3>
+            <p>Forty made-up banks that lend to each other. Knock one over and watch who goes with it, then find out how much capital would have stopped it. Built on Eisenberg and Noe's model of who can still pay whom.</p>
+            <p class="stack">JavaScript · banking · networks</p>
+            <a class="card-link" href="contagion/">Knock over a bank <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="live sheet" data-live="recalc" aria-hidden="true"></div>
+            <h3>recalc</h3>
+            <p>A spreadsheet written from scratch, with a company valuation, a mortgage and an options table to play with. Given the same 1,200 formulas, it and Microsoft Excel agree on 1,189, and the page explains the other 11.</p>
+            <p class="stack">JavaScript · parsers · finance</p>
+            <a class="card-link" href="recalc/">Open the spreadsheet <span aria-hidden="true">→</span></a>
+          </li>
+        </ul>
+      </section>
+
       <section class="section" id="mandelbrot" aria-labelledby="mandelbrot-title">
         <div class="section-head">
           <p class="eyebrow">Featured · Node.js · zero dependencies</p>

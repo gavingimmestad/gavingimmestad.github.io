@@ -143,9 +143,9 @@ body.exploring .nav { opacity: 0; pointer-events: none; }
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(90deg, rgba(5, 6, 10, 0.88) 0%, rgba(5, 6, 10, 0.6) 32%, rgba(5, 6, 10, 0) 62%),
+    linear-gradient(90deg, rgba(5, 6, 10, 0.9) 0%, rgba(5, 6, 10, 0.74) 38%, rgba(5, 6, 10, 0) 64%),
     linear-gradient(0deg, var(--bg) 0%, rgba(5, 6, 10, 0.55) 14%, rgba(5, 6, 10, 0) 34%),
-    linear-gradient(180deg, rgba(5, 6, 10, 0.6) 0%, rgba(5, 6, 10, 0) 18%);
+    linear-gradient(180deg, rgba(5, 6, 10, 0.94) 0, rgba(5, 6, 10, 0.86) 50px, rgba(5, 6, 10, 0) 110px);
   transition: opacity 0.5s ease;
 }
 .hero-copy {
@@ -377,6 +377,16 @@ main { position: relative; }
 .tag.public { color: var(--c1); border-color: rgba(94, 231, 255, 0.35); }
 .card p { color: var(--muted); font-size: 0.94rem; line-height: 1.6; }
 .card .stack { margin-top: auto; padding-top: 6px; font: 0.76rem var(--mono); color: var(--faint); }
+/* the programs: a live preview on top of each card */
+.programs .card { padding: 0 0 24px; }
+.programs .card > :not(.live) { margin-inline: 24px; }
+.live { height: 236px; margin-bottom: 8px; overflow: hidden; border-bottom: 1px solid var(--border); background: #06080c; pointer-events: none; }
+.live canvas { display: block; width: 100%; height: 100%; }
+.live table { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; font: 0.74rem var(--mono); font-variant-numeric: tabular-nums; }
+.live td { padding: 0 8px; border: 1px solid rgba(255, 255, 255, 0.05); text-align: right; color: #d5d9e6; }
+.live td.say, .live tr:nth-child(2) td, .live tr:nth-child(n + 3) td:first-child { color: var(--faint); }
+.live tr:first-child td:not(.say) { color: var(--c1); font-weight: 700; }
+@media (min-width: 700px) and (max-width: 1059px) { .programs .card:last-child { grid-column: span 2; } }
 .card-link { font: 600 0.88rem var(--sans); color: var(--text); text-decoration: none; }
 .card-link::after { content: ""; position: absolute; inset: 0; }
 .card-link:hover { color: var(--c1); }
@@ -484,8 +494,9 @@ main { position: relative; }
   .about-body { padding-top: 0; }
 }
 
+@media (max-width: 780px) { .nav nav { display: none; } }
+
 @media (max-width: 640px) {
-  .nav nav { display: none; }
   .hero-copy { bottom: 170px; gap: 16px; }
   .hero .lede { font-size: 0.98rem; }
   .hud { bottom: 18px; }

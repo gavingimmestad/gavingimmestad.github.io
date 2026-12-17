@@ -1,3 +1,4 @@
+import { startApps } from './apps.js';
 import { startFinance } from './finance.js';
 import { startHero } from './hero.js';
 import { startMarkets } from './markets.js';
@@ -7,6 +8,7 @@ import { startTerminal } from './terminal.js';
 document.documentElement.classList.add('js');
 
 startHero(document.querySelector('.hero'));
+startApps(document.getElementById('programs'));
 startTerminal(document.getElementById('terminal'));
 startFinance(document.getElementById('banking'));
 startScan(document.getElementById('redscan'));
