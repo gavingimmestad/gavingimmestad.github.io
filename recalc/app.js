@@ -1,5 +1,8 @@
 import { EXAMPLES } from './examples.js';
-import { CellError, cellName, colName, COLS, ROWS, shift, text as plainText } from './formula.js';
+import { explain } from './explain.js';
+import { attempt, CellError, cellName, colName, COLS, compile, Range, ROWS, shift, text as plainText, tokenize } from './formula.js';
+import { GUIDE } from './guide.js';
+import { startLab } from './lab.js';
 import { show } from './show.js';
 import { keyOf, read, Sheet } from './sheet.js';
 
@@ -25,45 +28,23 @@ let corner;
 let editing = null; // { r, c } while the formula bar holds an unfinished edit
 let marked = [];
 
+const scale = innerWidth < 640 ? 0.78 : 1; // asked before the table exists, or the browser lays it all out to answer
+
 // shortcut: a plain table of every cell, fine at 5,600; draw only the rows on screen past about 10,000
 const table = document.createElement('table');
 table.setAttribute('role', 'presentation');
-const widths = document.createElement('colgroup');
-const tds = [];
+table.className = 'opening'; // only its first rows are laid out, until they've been drawn
+requestAnimationFrame(() => setTimeout(() => { table.className = ''; }));
 {
-  widths.append(...Array.from({ length: COLS + 1 }, () => document.createElement('col')));
-  const head = document.createElement('thead');
-  const top = document.createElement('tr');
-  top.setAttribute('role', 'row');
-  top.append(document.createElement('th'), ...Array.from({ length: COLS }, (_, c) => {
-    const th = document.createElement('th');
-    th.textContent = colName(c);
-    th.setAttribute('role', 'columnheader');
-    return th;
-  }));
-  head.append(top);
-  const body = document.createElement('tbody');
-  for (let r = 0; r < ROWS; r++) {
-    const tr = document.createElement('tr');
-    tr.setAttribute('role', 'row');
-    const th = document.createElement('th');
-    th.textContent = r + 1;
-    th.setAttribute('role', 'rowheader');
-    tr.append(th);
-    for (let c = 0; c < COLS; c++) {
-      const td = document.createElement('td');
-      td.id = cellName(r, c);
-      td.setAttribute('role', 'gridcell');
-      tds.push(td);
-      tr.append(td);
-    }
-    body.append(tr);
-  }
-  table.append(widths, head, body);
+  const all = (n, cell) => Array.from({ length: n }, (_, i) => cell(i)).join('');
+  table.innerHTML = `<colgroup>${'<col>'.repeat(COLS + 1)}</colgroup>
+    <thead><tr role="row"><th></th>${all(COLS, (c) => `<th role="columnheader">${colName(c)}</th>`)}</tr></thead>
+    <tbody>${all(ROWS, (r) => `<tr role="row"><th role="rowheader">${r + 1}</th>${all(COLS, (c) => `<td id="${cellName(r, c)}" role="gridcell"></td>`)}</tr>`)}</tbody>`;
   grid.append(table);
 }
+const widths = table.querySelector('colgroup');
+const tds = [...table.querySelectorAll('td')];
 
-const scale = innerWidth < 640 ? 0.78 : 1;
 const width = (c) => Math.round((book.widths[c] ?? 96) * scale);
 function paint(key) {
   const td = tds[key];
@@ -75,8 +56,11 @@ function paint(key) {
   if (hint) td.title = hint; else td.removeAttribute('title');
 }
 
+const filled = ({ sheet, styles }) => [...sheet.values.keys(), ...styles.keys()];
+
 function open(next) {
   finish(true);
+  const old = book ? filled(book) : [];
   book = next;
   book.sheet ??= new Sheet(book.cells);
   sheet = book.sheet;
@@ -84,7 +68,7 @@ function open(next) {
   sizes.forEach((w, i) => { widths.children[i].style.width = `${w}px`; });
   table.style.width = `${sizes.reduce((a, b) => a + b)}px`;
   for (const glow of grid.getAnimations({ subtree: true })) glow.cancel();
-  for (let key = 0; key < tds.length; key++) paint(key);
+  for (const key of new Set([...old, ...filled(book)])) paint(key); // the rest is blank and stays that way
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', String(b.textContent === book.name));
   $('about-sheet').textContent = book.about;
   $('timing').textContent = `${sheet.formulas.size.toLocaleString('en-US')} formulas`;
@@ -116,6 +100,7 @@ function select(r, c, extend = false, scroll = true) {
   grid.setAttribute('aria-activedescendant', cellName(...at));
   $('where').textContent = inside.length === 1 ? cellName(...at) : `${cellName(r0, c0)}:${cellName(r1, c1)}`;
   if (!editing) bar.value = sheet.text(...at);
+  if (!extend) working();
   if (scroll) intoView(tds[keyOf(...corner)]);
 
   const found = inside.map((k) => sheet.values.get(k)).filter((v) => typeof v === 'number');
@@ -125,6 +110,65 @@ function select(r, c, extend = false, scroll = true) {
   $('stats').textContent = inside.length > 1
     ? (found.length ? `sum ${short(total)} · average ${short(total / found.length)} · count ${found.length}` : '')
     : [uses.length && count(uses.length, 'reads'), readers.length && count(readers.length, 'read by')].filter(Boolean).join(' · ');
+}
+
+// ---- how the selected cell is worked out ----------------------------------------------------
+const SIGNS = { '*': '×', '/': '÷', '-': '−' };
+const element = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+
+/** What a cell is called: the nearest short label typed to its left, or else above it. */
+function nameOf(r, c) {
+  const label = (i, j) => {
+    const v = sheet.value(i, j);
+    return typeof v === 'string' && v.length < 40 && !/^=/.test(v) && !/^=/.test(sheet.text(i, j)) ? v : '';
+  };
+  for (let j = c - 1; j >= 0; j--) if (label(r, j)) return label(r, j);
+  for (let i = r - 1; i >= 0; i--) if (label(i, c)) return label(i, c);
+  return '';
+}
+
+function piece({ label, box, value, parts, skipped }, format) {
+  const li = document.createElement('li');
+  const row = element('span', `piece${skipped ? ' skipped' : ''}${value instanceof CellError ? ' failed' : ''}`);
+  const one = box && box.r0 === box.r1 && box.c0 === box.c1;
+  if (box) {
+    const go = element('button', '', label);
+    go.type = 'button';
+    go.addEventListener('click', () => { select(box.r0, box.c0); if (!one) select(box.r1, box.c1, true); });
+    row.append(go, element('small', '', nameOf(box.r0, box.c0)));
+  } else row.append(element('b', '', SIGNS[label] ?? label));
+  if (skipped) row.append(element('em', '', 'not needed'));
+  else if (box || parts.length || !/^["\d.]|^(blank|TRUE|FALSE)$/.test(label)) { // a number or text in the formula speaks for itself
+    const look = one ? book.styles.get(keyOf(box.r0, box.c0))?.format : format;
+    row.append(element('em', '', value instanceof Range ? `${value.rows * value.cols} cells` : value === null ? 'blank' : typeof value === 'string' ? `"${value}"` : show(value, look, look ? Infinity : 14)));
+  }
+  li.append(row);
+  if (parts.length && !skipped) {
+    const list = document.createElement('ul');
+    list.append(...parts.map((part) => piece(part)));
+    li.append(list);
+  }
+  return li;
+}
+
+function working() {
+  const [r, c] = at;
+  const source = sheet.text(r, c);
+  const name = nameOf(r, c);
+  const title = `${cellName(r, c)}${name && ` (${name})`}`;
+  const after = sheet.downstream(r, c).length;
+  const follow = after ? `Change it and ${after.toLocaleString('en-US')} cell${after === 1 ? ' is' : 's are'} worked out again.` : 'Nothing depends on it.';
+  $('tokens').replaceChildren();
+  $('tree').replaceChildren();
+  if (!source.startsWith('=') || source === '=') {
+    $('working-title').textContent = source ? `${title} is typed in, not worked out. ${follow}` : `${cellName(r, c)} is empty. ${after ? follow : ''}`;
+    return;
+  }
+  const compiled = attempt(() => compile(source.slice(1)));
+  if (compiled instanceof CellError) { $('working-title').textContent = `${cellName(r, c)} can't be read: ${compiled.message}.`; return; }
+  $('working-title').textContent = `How ${title} is worked out, from the inside out. ${follow}`;
+  $('tokens').append(...tokenize(source.slice(1)).map(({ kind, text }) => element('span', kind, text)));
+  $('tree').append(piece(explain(compiled.tree, sheet), book.styles.get(keyOf(r, c))?.format));
 }
 
 /** Scrolls the grid, never the page, and keeps clear of the headings. */
@@ -299,4 +343,21 @@ $('tabs').append(...books.map((b) => {
 }));
 $('undo').addEventListener('click', () => travel('undo'));
 $('redo').addEventListener('click', () => travel('redo'));
+$('functions').append(...GUIDE.map(([group, functions]) => {
+  const div = document.createElement('div');
+  div.append(element('h3', '', group), ...functions.map(([fn]) => {
+    const chip = element('button', 'chip', fn);
+    chip.type = 'button';
+    chip.addEventListener('click', () => {
+      const sheets = books.find((b) => b.name === 'Functions');
+      open(sheets);
+      select(sheets.rows[fn] - 1, 3);
+      $('program').scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth' });
+    });
+    return chip;
+  }));
+  return div;
+}));
+startLab($('time'), $('times'), $('times-title'));
 open(books[0]);
+

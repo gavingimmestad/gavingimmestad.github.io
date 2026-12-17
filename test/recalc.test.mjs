@@ -4,7 +4,10 @@ import { test } from 'node:test';
 
 import { random } from '../js/random.js';
 import { EXAMPLES } from '../recalc/examples.js';
-import { CellError, compile, normalCdf, shift } from '../recalc/formula.js';
+import { explain } from '../recalc/explain.js';
+import { CellError, compile, FUNCTIONS, normalCdf, Range, shift } from '../recalc/formula.js';
+import { GUIDE } from '../recalc/guide.js';
+import { JOBS, measure } from '../recalc/lab.js';
 import { read, Sheet } from '../recalc/sheet.js';
 import { show } from '../recalc/show.js';
 
@@ -109,7 +112,6 @@ test('after any edit, every cell is what working it out from scratch would give'
       done.set(key, v);
       return v;
     };
-    if (edit % 5) continue;
     for (let r = 0; r < SIDE; r++) {
       for (let c = 0; c < SIDE; c++) {
         const want = find(r, c, []);
@@ -164,4 +166,57 @@ test('the option sheet gets the textbook example right (Hull: $4.76 and $0.81)',
   assert.equal(value(sheet, 'F7'), true);
   type(sheet, { B18: '20%', B3: '=A23' });
   close(value(sheet, 'B23'), value(sheet, 'F5'));
+});
+
+test('every function is in the guide once, and its example works', () => {
+  const sheet = example('Functions');
+  const { rows } = EXAMPLES.find((e) => e.name === 'Functions');
+  assert.deepEqual(GUIDE.flatMap(([, functions]) => functions.map(([name]) => name)).sort(), Object.keys(FUNCTIONS).sort());
+  for (const [name, row] of Object.entries(rows)) {
+    assert.equal(value(sheet, `A${row}`), name);
+    assert.ok(sheet.text(row - 1, 3).startsWith(`=${name}(`), name);
+    assert.equal(value(sheet, `C${row}`), sheet.text(row - 1, 3));
+    assert.ok(sheet.value(row - 1, 3) !== null && !(sheet.value(row - 1, 3) instanceof CellError), name);
+  }
+});
+
+test("a formula's working ends at the cell's own answer, in every example", () => {
+  let pieces = 0;
+  const count = ({ parts }) => { pieces++; parts.forEach(count); };
+  for (const { cells } of EXAMPLES) {
+    const sheet = new Sheet(cells);
+    for (const [r, c, text] of cells) {
+      if (!text.startsWith('=')) continue;
+      const top = explain(compile(text.slice(1)).tree, sheet);
+      const got = top.value instanceof Range ? top.value.at(0, 0) : top.value;
+      assert.deepEqual(got ?? 0, sheet.value(r, c));
+      count(top);
+    }
+  }
+  assert.ok(pieces > 10_000);
+});
+
+test('the working shows which pieces were never needed, and where an error began', () => {
+  const sheet = new Sheet();
+  const flat = (p) => [[p.label, p.skipped ? 'skipped' : p.value instanceof CellError ? p.value.code : p.value], ...p.parts.flatMap(flat)];
+  const shown = (text) => flat(explain(compile(text).tree, sheet)).map((x) => x.join(' ')).join(' | ');
+  assert.equal(shown('IF(1>2,1/0,7)'), 'IF 7 | > false | 1 1 | 2 2 | / skipped | 1 skipped | 0 skipped | 7 7');
+  assert.equal(shown('IF(1/0,2,3)'), 'IF #DIV/0! | / #DIV/0! | 1 1 | 0 0 | 2 skipped | 3 skipped');
+  assert.equal(shown('IFERROR(4,1/0)'), 'IFERROR 4 | 4 4 | / skipped | 1 skipped | 0 skipped');
+  assert.equal(shown('IFERROR(SQRT(-1),5)'), 'IFERROR 5 | SQRT #NUM! | minus -1 | 1 1 | 5 5');
+});
+
+test('what a cell says depends on it is what an edit works out again', () => {
+  const sheet = example('Valuation');
+  for (const name of ['B4', 'B11', 'B14', 'B18', 'G9']) {
+    const after = sheet.downstream(...at(name));
+    const formula = sheet.text(...at(name)).startsWith('=');
+    assert.deepEqual([...type(sheet, { [name]: sheet.text(...at(name)) })].sort((a, b) => a - b), [...(formula ? [at(name)[0] * 14 + at(name)[1]] : []), ...after].sort((a, b) => a - b));
+  }
+});
+
+test('the timing table has a row for each job, and its cell counts are right', () => {
+  const page = readFileSync(new URL('../recalc/index.html', import.meta.url), 'utf8');
+  const rows = [...page.split('id="times"')[1].matchAll(/<tr><th>[^<]+<\/th><td>([\d,]+)<\/td>/g)].map(([, n]) => Number(n.replace(',', '')));
+  assert.deepEqual(JOBS.map((job) => measure(job).count), rows);
 });

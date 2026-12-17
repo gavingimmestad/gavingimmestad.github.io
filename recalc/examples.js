@@ -1,4 +1,5 @@
 // The sheets that come with the page. `styles` are [block, look, number format]; later ones win.
+import { GUIDE } from './guide.js';
 
 const name = (c) => String.fromCharCode(65 + c);
 /** Rows of text starting at a row number, as cells. */
@@ -10,7 +11,7 @@ const down = (f) => years.map((_, i) => f(name(i + 1)));
 const valuation = {
   name: 'Valuation',
   about: 'A discounted cash flow for a made-up coffee chain, in $ millions. Blue cells are the assumptions: change one and watch it run through the sheet.',
-  start: [4, 1],
+  start: [17, 1],
   widths: [230, 100, 100, 100, 100, 100, 110],
   cells: [
     ...block(1, [['A made-up coffee chain, in $ millions'], [],
@@ -113,6 +114,39 @@ const options = {
   ],
 };
 
+const guide = { rows: {} }; // function → its row
+{
+  let row = 5;
+  const rows = [];
+  const heads = [];
+  const formats = [];
+  for (const [group, functions] of GUIDE) {
+    heads.push(row);
+    rows.push([group]);
+    for (const [fn, what, example, format] of functions) {
+      guide.rows[fn] = ++row;
+      rows.push([fn, what, `'${example}`, example]);
+      if (format) formats.push([`D${row}:D${row}`, '', format]);
+    }
+    row++;
+  }
+  Object.assign(guide, {
+    name: 'Functions',
+    about: `All ${Object.keys(guide.rows).length} functions, each with an example that works on the little table to the right. Change the table, or an example, and see what happens.`,
+    start: [guide.rows.SUM - 1, 3],
+    widths: [130, 330, 250, 130, 40, 90, 80, 80],
+    cells: [
+      ...block(1, [['Every function, with an example'], [], ['Function', 'What it does', 'For example', 'Answer', '', 'Item', 'Price', 'Sold']]),
+      ...block(5, rows),
+      ...[['Coffee', '$3.50', '120'], ['Tea', '$2.75', '80'], ['Cake', '$4.25', '45'], ['Juice', '$3.00', '60'], [], ['Year', 'Cash'],
+        ['0', '-$1000'], ['1', '$300'], ['2', '$400'], ['3', '$400'], ['4', '$300']]
+        .flatMap((values, i) => values.map((text, c) => [3 + i, 5 + c, text])),
+    ],
+    styles: [['A1:A1', 'title'], ['A3:H3', 'head'], ...heads.map((r) => [`A${r}:D${r}`, 'head']), ...Object.values(guide.rows).map((r) => [`A${r}:A${r}`, 'strong']),
+      ['F9:G9', 'head'], ['F4:F7', 'input'], ['G4:G7', 'input', 'cents'], ['H4:H7', 'input'], ['G10:G14', 'input', 'money'], ...formats],
+  });
+}
+
 const blank = { name: 'Blank', about: 'All yours. Paste from Excel or Google Sheets works, and so does copying back.', start: [0, 0], widths: [], cells: [], styles: [] };
 
-export const EXAMPLES = [valuation, mortgage, options, blank];
+export const EXAMPLES = [valuation, mortgage, options, guide, blank];

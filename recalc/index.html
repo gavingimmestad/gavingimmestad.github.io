@@ -33,7 +33,8 @@
       <div class="section-head">
         <p class="eyebrow">Spreadsheets · JavaScript · zero dependencies</p>
         <h1>recalc</h1>
-        <p class="lede">A spreadsheet, written from scratch. Change a blue cell and the cells that depend on it light up in the order they're worked out. Everything else is left alone.</p>
+        <p class="lede">A spreadsheet, written from scratch. Change a blue cell and the cells that depend on it light up in the order they're worked out. Everything else is left alone. Pick any cell and it shows its working.</p>
+        <nav class="toc" aria-label="On this page"><a href="#changed">Only what changed</a><a href="#right">Is it right?</a><a href="#all">All 54 functions</a><a href="#how">How it works</a></nav>
       </div>
 
       <section class="app-panel" id="program" aria-label="The spreadsheet">
@@ -53,27 +54,52 @@
           <span id="timing" aria-live="polite"></span>
           <span id="stats"></span>
         </div>
+        <div class="working">
+          <p id="working-title"></p>
+          <p class="tokens" id="tokens" aria-hidden="true"></p>
+          <ul class="tree" id="tree"></ul>
+        </div>
       </section>
-      <p class="app-note">Type to replace a cell, or press <kbd>Enter</kbd> to edit it. While you're writing a formula, click a cell to put it in. <kbd>Ctrl</kbd> with <kbd>C</kbd>, <kbd>V</kbd>, <kbd>Z</kbd> and <kbd>Y</kbd> do what you'd expect, and you can paste to and from Excel. <span class="key-uses">Blue outlines</span> are the cells a formula reads, and <span class="key-readers">pink</span> ones read it.</p>
+      <p class="app-note">Type to replace a cell, or press <kbd>Enter</kbd> to edit it. While you're writing a formula, click a cell to put it in. <kbd>Ctrl</kbd> with <kbd>C</kbd>, <kbd>V</kbd>, <kbd>Z</kbd> and <kbd>Y</kbd> do what you'd expect, and you can paste to and from Excel. <span class="key-uses">Blue outlines</span> are the cells a formula reads, and <span class="key-readers">pink</span> ones read it. Underneath, each formula is laid out as the tree it was parsed into, with what every piece came to. Click a cell in the tree to go there.</p>
 
-      <h2>Is it right?</h2>
+      <h2 id="changed">Only what changed</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Opening a sheet means reading, compiling and working out every formula in it. After that, an edit redoes the cells that depend on it and nothing else. In the mortgage that's most of the sheet, because each month starts where the last one ended. In the options table, a new volatility only touches its own column.</p></div>
+        <div class="fin-controls"><button type="button" class="btn primary" id="time">Time it on your machine</button></div>
+        <div class="fin-table" id="times">
+          <table>
+            <caption id="times-title">On the laptop it was written on</caption>
+            <thead><tr><th>What happens</th><th>Cells worked out</th><th>Time</th></tr></thead>
+            <tbody><tr><th>Open the mortgage</th><td>2,166</td><td>5.57 ms</td></tr><tr><th>Change its interest rate</th><td>1,804</td><td>0.95 ms</td></tr><tr><th>Open the valuation</th><td>92</td><td>0.50 ms</td></tr><tr><th>Change its discount rate</th><td>47</td><td>0.029 ms</td></tr><tr><th>Change the number of shares</th><td>26</td><td>0.028 ms</td></tr><tr><th>Open the options sheet</th><td>86</td><td>1.74 ms</td></tr><tr><th>Change one column's volatility</th><td>9</td><td>0.025 ms</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 id="right">Is it right?</h2>
       <div class="fin">
         <div class="fin-head">
           <p>This and Microsoft Excel were given the same 1,200 formulas, most of them made up at random. <strong>1,189 came out the same.</strong> The other 11:</p>
           <p>Nine use <code>RATE</code> where Excel gives up after 20 tries and shows #NUM!. This one finds the rate, and the tests pay off a loan at each of them to prove it. The other two are numbers typed with more than 15 digits, which Excel cuts short.</p>
-          <p>Every cell of the three example sheets matches Excel too, all 2,445 of them.</p>
+          <p>Every cell of the four example sheets matches Excel too, all 2,700 of them.</p>
         </div>
       </div>
 
-      <h2>How it works</h2>
+      <h2 id="all">All 54 functions</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Each has an example in the Functions sheet, with data you can change. Pick one to see it work.</p></div>
+        <div class="functions" id="functions"></div>
+      </div>
+
+      <h2 id="how">How it works</h2>
       <ul class="features">
         <li><h3>Formulas become functions</h3><p>Each formula is split into tokens, parsed with Excel's own order of operations, and compiled once. <code>-2^2</code> is 4 here, because that's what Excel says it is.</p></li>
         <li><h3>Only what changed</h3><p>The sheet knows which cells read which. An edit finds everything downstream, then works each cell out once, after the cells it needs (Kahn, 1962).</p></li>
         <li><h3>Loops are caught</h3><p>Cells that depend on themselves never come up for calculation, so they're marked #CYCLE! instead of running forever. Break the loop and they recover.</p></li>
-        <li><h3>Tested by breaking it</h3><p>1,500 random edits, undos and redos, checked as they go against a slow version that works every cell out from scratch. That found a real bug with loops inside IFERROR.</p></li>
+        <li><h3>Equal means what Excel means</h3><p>To a computer, 0.1+0.2 isn't quite 0.3. Excel calls two numbers equal if they agree to 15 digits, so <code>=0.1+0.2=0.3</code> is TRUE there, and here.</p></li>
+        <li><h3>Tested by breaking it</h3><p>1,500 random edits, undos and redos, checked as they go against a slow version that works every cell out from scratch. That has caught two real bugs, both with loops inside IFERROR.</p></li>
         <li><h3>What it leaves out</h3><p>Dates, charts, array formulas, inserting rows and saving. There are 54 functions, against Excel's 500 or so.</p></li>
       </ul>
-      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/recalc">The source</a> is formula.js for the language, sheet.js for the recalculation and examples.js for the sheets. Excel is a trademark of Microsoft, which has nothing to do with this.</p>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/recalc">The source</a> is formula.js for the language, sheet.js for the recalculation, explain.js for the working and examples.js for the sheets. Excel is a trademark of Microsoft, which has nothing to do with this.</p>
     </main>
 
     <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>

@@ -22,6 +22,8 @@ export class Sheet {
     this.values = new Map(); // key → what it comes to
     this.formulas = new Map(); // key → { run, uses }
     this.usedBy = new Map(); // key → the keys of the formulas that read it
+    this.waiting = new Int32Array(ROWS * COLS); // while recalculating: how many of the cells it reads are still to come
+    this.looped = new Set(); // the keys that came to #CYCLE!
     this.past = [];
     this.future = [];
     this.firstOrder = this.#apply(cells.map(([r, c, text]) => [keyOf(r, c), text]));
@@ -78,31 +80,47 @@ export class Sheet {
     }
   }
 
+  /** Every cell that depends on this one, however far away, nearest first. */
+  downstream(r, c) {
+    const found = new Set([keyOf(r, c)]);
+    for (const key of found) for (const k of this.usedBy.get(key) ?? []) found.add(k);
+    return [...found].slice(1);
+  }
+
   /** Works out only what the change can reach, each cell once, after everything it reads (Kahn, 1962). */
   #recalculate(changed) {
-    const waiting = new Map(); // formula to redo → how many of the cells it reads are still to be done
-    const reach = [...new Set(changed)];
-    for (const key of reach) if (this.formulas.has(key)) waiting.set(key, 0);
+    const { waiting, looped } = this;
+    const start = new Set(changed);
+    const reach = [...start];
     for (let i = 0; i < reach.length; i++) {
-      for (const k of this.usedBy.get(reach[i]) ?? []) if (!waiting.has(k)) { waiting.set(k, 0); reach.push(k); }
+      for (const k of this.usedBy.get(reach[i]) ?? []) if (waiting[k]++ === 0 && !start.has(k)) reach.push(k);
     }
-    for (const key of waiting.keys()) for (const k of this.usedBy.get(key) ?? []) waiting.set(k, waiting.get(k) + 1);
-    const order = [...waiting.keys()].filter((k) => waiting.get(k) === 0);
-    for (let i = 0; i < order.length; i++) {
-      const key = order[i];
-      this.values.set(key, this.#run(this.formulas.get(key)));
-      waiting.delete(key);
-      for (const k of this.usedBy.get(key) ?? []) {
-        waiting.set(k, waiting.get(k) - 1);
-        if (waiting.get(k) === 0) order.push(k);
+    const ready = reach.filter((key) => waiting[key] === 0);
+    const order = [];
+    for (let i = 0; i < ready.length; i++) {
+      const key = ready[i];
+      const formula = this.formulas.get(key);
+      looped.delete(key);
+      if (formula) {
+        const value = this.#run(formula);
+        if (value === CYCLE) looped.add(key);
+        this.values.set(key, value);
+        order.push(key);
       }
+      for (const k of this.usedBy.get(key) ?? []) if (--waiting[k] === 0) ready.push(k);
     }
-    for (const key of waiting.keys()) this.values.set(key, CYCLE); // never came free: in a loop, or fed by one
-    return [...order, ...waiting.keys()];
+    for (const key of reach) { // whatever never came free is in a loop, or fed by one
+      if (waiting[key] === 0) continue;
+      waiting[key] = 0;
+      looped.add(key);
+      this.values.set(key, CYCLE);
+      order.push(key);
+    }
+    return order;
   }
 
   #run({ run, uses }) {
-    if (uses.some((k) => this.values.get(k) === CYCLE)) return CYCLE; // even inside IFERROR, so the order of edits never matters
+    if (this.looped.size && uses.some((k) => this.looped.has(k))) return CYCLE; // even inside IFERROR, so the order of edits never matters
     try { return run(this); } catch (e) {
       if (e instanceof CellError) return e;
       throw e;

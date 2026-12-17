@@ -19,7 +19,7 @@ export const cellName = (r, c) => colName(c) + (r + 1);
 const TOKEN = /(\s*)(?:(\$?[A-Za-z]{1,3}\$?[1-9]\d*(?![\w.(]))|((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|("(?:[^"]|"")*")|([A-Za-z_][\w.]*)|(#(?:DIV\/0!|VALUE!|REF!|NAME\?|NUM!|N\/A))|(<=|>=|<>|[-+*/^&=<>%(),:]))/y;
 const KINDS = ['ref', 'num', 'str', 'name', 'err', 'op'];
 
-function tokenize(source) {
+export function tokenize(source) {
   const tokens = [];
   TOKEN.lastIndex = 0;
   for (let at = 0; at < source.length; at = TOKEN.lastIndex) {
@@ -59,7 +59,7 @@ export function shift(source, dr, dc) {
 
 // ---- values ---------------------------------------------------------------------------------
 /** A block of cells, read through the sheet so it always sees the latest values. */
-class Range {
+export class Range {
   constructor(sheet, { r0, c0, r1, c1 }) { Object.assign(this, { sheet, r0, c0, rows: r1 - r0 + 1, cols: c1 - c0 + 1 }); }
   raw(r, c) { return this.sheet.value(this.r0 + r, this.c0 + c); }
   at(r, c) {
@@ -67,11 +67,21 @@ class Range {
     if (v instanceof CellError) throw v;
     return v;
   }
-  *raws() { for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) yield this.raw(r, c); }
-  *[Symbol.iterator]() { for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) yield this.at(r, c); }
+  /** Every value, row by row, with errors left in. */
+  raws() {
+    const out = [];
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) out.push(this.raw(r, c));
+    return out;
+  }
+  /** Every value, row by row. Stops at an error. */
+  all() {
+    const out = [];
+    for (let r = 0; r < this.rows; r++) for (let c = 0; c < this.cols; c++) out.push(this.at(r, c));
+    return out;
+  }
 }
 
-const scalar = (v) => (v instanceof Range ? (v.rows * v.cols === 1 ? v.at(0, 0) : fail('#VALUE!', 'a range where one value belongs')) : v);
+export const scalar = (v) => (v instanceof Range ? (v.rows * v.cols === 1 ? v.at(0, 0) : fail('#VALUE!', 'a range where one value belongs')) : v);
 
 function num(value) {
   const v = scalar(value);
@@ -100,7 +110,7 @@ export function text(value) {
   return typeof v === 'number' ? digits(v) : v;
 }
 
-function truth(value) {
+export function truth(value) {
   const v = scalar(value);
   if (typeof v !== 'string') return Boolean(v);
   return /^true$/i.test(v) || (!/^false$/i.test(v) && fail('#VALUE!', `"${v}" is not TRUE or FALSE`));
@@ -127,7 +137,13 @@ function compare(x, y, exact = false) {
 function numbers(args) {
   const out = [];
   for (const a of args) {
-    if (a instanceof Range) { for (const v of a) if (typeof v === 'number') out.push(v); } else out.push(num(a));
+    if (!(a instanceof Range)) { out.push(num(a)); continue; }
+    for (let r = 0; r < a.rows; r++) {
+      for (let c = 0; c < a.cols; c++) {
+        const v = a.at(r, c);
+        if (typeof v === 'number') out.push(v);
+      }
+    }
   }
   return out;
 }
@@ -159,8 +175,8 @@ function roundWith(how, value, places = 0) {
 /** Pairs of numbers from two ranges of the same shape. */
 function pairs(a, b) {
   if (!(a instanceof Range && b instanceof Range) || a.rows * a.cols !== b.rows * b.cols) fail('#N/A');
-  const ys = [...b];
-  return [...a].map((x, i) => [x, ys[i]]).filter(([x, y]) => typeof x === 'number' && typeof y === 'number');
+  const ys = b.all();
+  return a.all().map((x, i) => [x, ys[i]]).filter(([x, y]) => typeof x === 'number' && typeof y === 'number');
 }
 function correl(a, b) {
   const ps = pairs(a, b);
@@ -257,7 +273,7 @@ function index(range, row, col) {
 /** Position of a value: 0 for an exact match, 1 for the last one not above it, -1 for the last not below. */
 function match(want, list, kind = 1) {
   if (!(list instanceof Range) || (list.rows > 1 && list.cols > 1)) fail('#N/A');
-  const values = [...list.raws()];
+  const values = list.raws();
   const k = num(kind);
   if (k === 0) {
     const i = values.findIndex((v) => v !== null && !(v instanceof CellError) && compare(v, want, true) === 0);
@@ -284,7 +300,7 @@ const plain = (fn) => (env, ...args) => fn(...args.map((a) => a(env)));
 const maths = (fn) => plain((...args) => finite(fn(...args.map(num))));
 const list = (fn) => plain((...args) => finite(fn(numbers(args))));
 /** The value, or the error it ends in. */
-function attempt(f) {
+export function attempt(f) {
   try { return f(); } catch (e) {
     if (e instanceof CellError) return e;
     throw e;
@@ -293,7 +309,7 @@ function attempt(f) {
 /** Counts the cells, and the plain arguments, that pass a test. An error is just another value here. */
 const tally = (inCells, alone) => (env, ...args) => args.reduce((n, a) => {
   const v = attempt(() => a(env));
-  return n + (v instanceof Range ? [...v.raws()].filter(inCells).length : Number(alone(v)));
+  return n + (v instanceof Range ? v.raws().filter(inCells).length : Number(alone(v)));
 }, 0);
 const some = (n, v) => (n < 0 ? fail('#VALUE!') : v);
 
@@ -310,11 +326,11 @@ export const FUNCTIONS = {
   CORREL: [2, 2, plain(correl)],
   COUNT: [1, 99, tally((v) => typeof v === 'number', (v) => !(v instanceof CellError || attempt(() => num(v)) instanceof CellError))],
   COUNTA: [1, 99, tally((v) => v !== null, () => true)],
-  COUNTIF: [2, 2, plain((range, want) => (range instanceof Range ? [...range.raws()].filter(criterion(want)).length : fail('#VALUE!')))],
+  COUNTIF: [2, 2, plain((range, want) => (range instanceof Range ? range.raws().filter(criterion(want)).length : fail('#VALUE!')))],
   SUMIF: [2, 3, plain(sumif)],
   SUMPRODUCT: [1, 9, plain((...ranges) => {
     if (ranges.some((x) => !(x instanceof Range) || x.rows !== ranges[0].rows || x.cols !== ranges[0].cols)) fail('#VALUE!');
-    const lists = ranges.map((x) => [...x]);
+    const lists = ranges.map((x) => x.all());
     return finite(sum(lists[0].map((_, i) => lists.reduce((p, l) => p * (typeof l[i] === 'number' ? l[i] : 0), 1))));
   })],
   ABS: [1, 1, maths(Math.abs)],
@@ -352,7 +368,7 @@ export const FUNCTIONS = {
   UPPER: [1, 1, plain((s) => text(s).toUpperCase())],
   LOWER: [1, 1, plain((s) => text(s).toLowerCase())],
   TRIM: [1, 1, plain((s) => text(s).trim().replace(/ +/g, ' '))],
-  CONCAT: [1, 99, plain((...args) => args.map((a) => (a instanceof Range ? [...a].map(text).join('') : text(a))).join(''))],
+  CONCAT: [1, 99, plain((...args) => args.map((a) => (a instanceof Range ? a.all().map(text).join('') : text(a))).join(''))],
   NPV: [2, 99, plain((rate, ...flows) => finite(presentValue(num(rate), [0, ...numbers(flows)])))],
   IRR: [1, 2, plain((flows, guess = 0.1) => {
     const xs = numbers([flows]);
@@ -370,7 +386,7 @@ export const FUNCTIONS = {
 
 /** What AND and OR look at: text and blank cells are skipped, though "true" and "false" as arguments count. */
 function truths(args) {
-  const out = args.flatMap((a) => (a instanceof Range ? [...a].filter((v) => v !== null && typeof v !== 'string')
+  const out = args.flatMap((a) => (a instanceof Range ? a.all().filter((v) => v !== null && typeof v !== 'string')
     : typeof a === 'string' && !/^(true|false)$/i.test(a) ? [] : [truth(a)]));
   return out.length ? out : fail('#VALUE!');
 }
@@ -397,9 +413,12 @@ const OPERATORS = {
   '>': comparison((d) => d > 0), '<=': comparison((d) => d <= 0), '>=': comparison((d) => d >= 0),
 };
 
+/** A piece of a formula: what it says, how to work it out, and the pieces it is made from. One that reads cells has a `box` too. */
+const piece = (label, run, parts = []) => ({ label, run, parts });
+
 /**
  * Compiles a formula, without its leading "=". Returns `run(sheet)`, which gives the value or throws a
- * CellError, and `refs`, the blocks of cells it reads.
+ * CellError; `refs`, the blocks of cells it reads; and `tree`, its pieces.
  */
 export function compile(source) {
   const tokens = tokenize(source);
@@ -411,24 +430,26 @@ export function compile(source) {
   function reference(first) {
     const a = readRef(first);
     let b = a;
+    let label = first.toUpperCase();
     const isRange = peek() === ':';
     if (isRange) {
       at++;
       if (tokens[at]?.kind !== 'ref') fail('#ERROR!', 'I expected a cell after ":"');
+      label += `:${peek().toUpperCase()}`;
       b = readRef(tokens[at++].text);
     }
-    if (!onSheet(a) || !onSheet(b)) return () => fail('#REF!', 'that cell is off the sheet');
+    if (!onSheet(a) || !onSheet(b)) return piece(label, () => fail('#REF!', 'that cell is off the sheet'));
     const box = { r0: Math.min(a.r, b.r), c0: Math.min(a.c, b.c), r1: Math.max(a.r, b.r), c1: Math.max(a.c, b.c) };
     refs.push(box);
     const block = (sheet) => new Range(sheet, box);
-    if (isRange) return block;
-    const cell = (sheet) => {
-      const v = sheet.value(a.r, a.c);
+    if (isRange) return { ...piece(label, block), box };
+    const { r, c } = a;
+    // `block` is what a function is given, because SUM and AND skip text in a cell but not in an argument
+    return { ...piece(label, (sheet) => {
+      const v = sheet.value(r, c);
       if (v instanceof CellError) throw v;
       return v;
-    };
-    cell.block = block; // what a function is given, because SUM and AND skip text in a cell but not in an argument
-    return cell;
+    }), block, box };
   }
 
   function call(name) {
@@ -437,37 +458,37 @@ export function compile(source) {
     if (peek() === ')') at++;
     else {
       for (;;) {
-        const arg = peek() === ',' || peek() === ')' ? () => null : expression(0);
-        args.push(arg.block ?? arg);
+        args.push(peek() === ',' || peek() === ')' ? piece('blank', () => null) : expression(0));
         if (peek() === ',') at++; else { expect(')'); break; }
       }
     }
     const known = Object.hasOwn(FUNCTIONS, name) ? FUNCTIONS[name] : null;
-    if (!known) return () => fail('#NAME?', `there is no function called ${name}`);
+    if (!known) return piece(name, () => fail('#NAME?', `there is no function called ${name}`), args);
     const [least, most, run] = known;
     if (args.length < least || args.length > most) {
       fail('#ERROR!', `${name} takes ${least === most ? least : most === 99 ? `at least ${least}` : `${least} to ${most}`} argument${most === 1 ? '' : 's'}`);
     }
-    return (env) => run(env, ...args);
+    const inputs = args.map((a) => a.block ?? a.run);
+    return piece(name, (env) => run(env, ...inputs), args);
   }
 
   function operand() {
     const token = tokens[at++];
     if (!token) return fail('#ERROR!', 'something is missing at the end');
     const { kind, text: t } = token;
-    if (kind === 'num') { const v = Number(t); return () => v; }
-    if (kind === 'str') { const v = t.slice(1, -1).replaceAll('""', '"'); return () => v; }
-    if (kind === 'err') return () => fail(t);
+    if (kind === 'num') { const v = Number(t); return piece(t, () => v); }
+    if (kind === 'str') { const v = t.slice(1, -1).replaceAll('""', '"'); return piece(t, () => v); }
+    if (kind === 'err') return piece(t, () => fail(t));
     if (kind === 'ref') return reference(t);
     if (kind === 'name') {
       const name = t.toUpperCase();
       if (peek() === '(') return call(name);
-      if (name === 'TRUE' || name === 'FALSE') return () => name === 'TRUE';
-      return () => fail('#NAME?', `I don't know what ${t} is`);
+      if (name === 'TRUE' || name === 'FALSE') return piece(name, () => name === 'TRUE');
+      return piece(t, () => fail('#NAME?', `I don't know what ${t} is`));
     }
-    if (t === '(') { const inner = expression(0); expect(')'); return inner; }
-    if (t === '-') { const x = expression(SIGN); return (env) => -num(x(env)); }
-    if (t === '+') return expression(SIGN);
+    if (t === '(') { const inner = expression(0); expect(')'); return { ...inner, block: undefined }; }
+    if (t === '-') { const x = expression(SIGN); return piece('minus', (env) => -num(x.run(env)), [x]); }
+    if (t === '+') return { ...expression(SIGN), block: undefined };
     return fail('#ERROR!', `I didn't expect "${t}" there`);
   }
 
@@ -475,12 +496,15 @@ export function compile(source) {
     let left = operand();
     while (tokens[at]?.kind === 'op' && BINDS[peek()] > above) {
       const op = tokens[at++].text;
-      if (op === '%') { const x = left; left = (env) => num(x(env)) / 100; } else left = OPERATORS[op](left, expression(BINDS[op]));
+      const a = left;
+      if (op === '%') { left = piece('%', (env) => num(a.run(env)) / 100, [a]); continue; }
+      const b = expression(BINDS[op]);
+      left = piece(op, OPERATORS[op](a.run, b.run), [a, b]);
     }
     return left;
   }
 
-  const body = expression(0);
+  const tree = expression(0);
   if (at < tokens.length) fail('#ERROR!', `I didn't expect "${peek()}" there`);
-  return { refs, run: (sheet) => scalar(body(sheet)) ?? 0 };
+  return { refs, tree, run: (sheet) => scalar(tree.run(sheet)) ?? 0 };
 }
