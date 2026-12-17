@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>recalc · a spreadsheet from scratch</title>
+    <meta name="description" content="A working spreadsheet engine written from scratch, checked against Microsoft Excel. Comes with a company valuation, a mortgage and an options table." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="recalc" />
+    <meta property="og:description" content="A spreadsheet engine written from scratch and checked against Excel." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/recalc.jpg" />
+    <meta property="og:image:alt" content="A spreadsheet valuing a company" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="./" aria-current="page">recalc</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Spreadsheets · JavaScript · zero dependencies</p>
+        <h1>recalc</h1>
+        <p class="lede">A spreadsheet, written from scratch. Change a blue cell and the cells that depend on it light up in the order they're worked out. Everything else is left alone.</p>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The spreadsheet">
+        <div class="app-bar sheet-tabs">
+          <div class="tabs" id="tabs" role="group" aria-label="Sheets"></div>
+          <span class="gap"></span>
+          <button type="button" class="chip" id="undo">Undo</button>
+          <button type="button" class="chip" id="redo">Redo</button>
+        </div>
+        <p class="sheet-about" id="about-sheet"></p>
+        <div class="formula-bar">
+          <span id="where" aria-hidden="true">A1</span>
+          <input id="bar" type="text" aria-label="What the selected cell holds" spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="done" />
+        </div>
+        <div class="grid" id="grid" tabindex="0" role="grid" aria-label="Spreadsheet. Arrow keys move, Enter edits."></div>
+        <div class="sheet-status">
+          <span id="timing" aria-live="polite"></span>
+          <span id="stats"></span>
+        </div>
+      </section>
+      <p class="app-note">Type to replace a cell, or press <kbd>Enter</kbd> to edit it. While you're writing a formula, click a cell to put it in. <kbd>Ctrl</kbd> with <kbd>C</kbd>, <kbd>V</kbd>, <kbd>Z</kbd> and <kbd>Y</kbd> do what you'd expect, and you can paste to and from Excel. <span class="key-uses">Blue outlines</span> are the cells a formula reads, and <span class="key-readers">pink</span> ones read it.</p>
+
+      <h2>Is it right?</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p>This and Microsoft Excel were given the same 1,200 formulas, most of them made up at random. <strong>1,189 came out the same.</strong> The other 11:</p>
+          <p>Nine use <code>RATE</code> where Excel gives up after 20 tries and shows #NUM!. This one finds the rate, and the tests pay off a loan at each of them to prove it. The other two are numbers typed with more than 15 digits, which Excel cuts short.</p>
+          <p>Every cell of the three example sheets matches Excel too, all 2,445 of them.</p>
+        </div>
+      </div>
+
+      <h2>How it works</h2>
+      <ul class="features">
+        <li><h3>Formulas become functions</h3><p>Each formula is split into tokens, parsed with Excel's own order of operations, and compiled once. <code>-2^2</code> is 4 here, because that's what Excel says it is.</p></li>
+        <li><h3>Only what changed</h3><p>The sheet knows which cells read which. An edit finds everything downstream, then works each cell out once, after the cells it needs (Kahn, 1962).</p></li>
+        <li><h3>Loops are caught</h3><p>Cells that depend on themselves never come up for calculation, so they're marked #CYCLE! instead of running forever. Break the loop and they recover.</p></li>
+        <li><h3>Tested by breaking it</h3><p>1,500 random edits, undos and redos, checked as they go against a slow version that works every cell out from scratch. That found a real bug with loops inside IFERROR.</p></li>
+        <li><h3>What it leaves out</h3><p>Dates, charts, array formulas, inserting rows and saving. There are 54 functions, against Excel's 500 or so.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/recalc">The source</a> is formula.js for the language, sheet.js for the recalculation and examples.js for the sheets. Excel is a trademark of Microsoft, which has nothing to do with this.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>
