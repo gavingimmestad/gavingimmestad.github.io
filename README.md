@@ -8,11 +8,15 @@ The undersleep game that used to live here moved into the mandelbrot explorer, w
 
 ## The programs
 
-Each has its own page, its own tests and no dependencies, and its preview on the front page runs on the same engine.
+Each has its own page, its own tests and no dependencies, and its preview on the front page runs on the same engine. The folder names link to how each one works and what it found.
 
-- **[matchbook](https://gavingimmestad.github.io/matchbook/)** is a stock exchange's matching engine: a price-time priority order book in typed arrays, with noise traders, informed traders and a market maker to trade against. The tests send 30,000 random orders to it and to a slow, obvious book, and every trade has to match. A button times two million orders on your own machine.
-- **[contagion](https://gavingimmestad.github.io/contagion/)** is forty made-up banks that lend to each other. Knock one over and it works out who can still pay whom (Eisenberg and Noe's clearing model, with failure costs and fire sales), round by round. The tests solve 30 systems a second way and compare every payment.
-- **[recalc](https://gavingimmestad.github.io/recalc/)** is a spreadsheet: a parser, 54 functions and a dependency graph that recalculates only what an edit can reach. `test/excel.json` holds 1,200 formulas, most of them random, with Microsoft Excel's answers. It agrees on 1,189; the rest are `RATE` calls Excel gives up on and numbers typed with more than 15 digits.
+| [matchbook](matchbook/) | [contagion](contagion/) | [recalc](recalc/) |
+|---|---|---|
+| [![A heat map of orders waiting on a simulated stock exchange](matchbook/still.webp)](https://gavingimmestad.github.io/matchbook/) | [![Forty banks joined by their loans](contagion/still.webp)](https://gavingimmestad.github.io/contagion/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) |
+
+- **matchbook** is a stock exchange's matching engine: a price-time priority order book in typed arrays, with noise traders, informed traders and a market maker to trade against. Under the live market, its page follows one trade step by step, and has three experiments on what trading really costs. It gets through 17 million orders a second in a browser on a laptop, and a button times it on yours. The tests send 30,000 random orders to it and to a slow, obvious book, and every trade has to match.
+- **contagion** is forty made-up banks that lend to each other. Knock one over and it works out who can still pay whom (Eisenberg and Noe's clearing model, with failure costs and fire sales), round by round, and what sank each one. Then it tries eight ways to stop it on a hundred banking systems. The tests solve 30 systems a second way and compare every payment.
+- **recalc** is a spreadsheet: a parser, 54 functions and a dependency graph that recalculates only what an edit can reach. Pick a cell and it shows its working, piece by piece. `test/excel.json` holds 1,200 formulas, most of them random, with Microsoft Excel's answers. It agrees on 1,189; the rest are `RATE` calls Excel gives up on and numbers typed with more than 15 digits.
 
 ## What else is on the page
 
@@ -54,6 +58,8 @@ npm test                      # node --test
 
 `tools/markets.py` rewrites `markets.json` from local copies of options-pricer and backtest-lab: `pip install -e ../options-pricer -e ../backtest-lab`, then `python tools/markets.py`.
 
+`tools/market.mjs` runs every matchbook experiment again and rewrites `matchbook/results.js`, which takes about a minute: `node tools/market.mjs`.
+
 `tools/excel.ps1` asks a local copy of Excel every formula in `test/excel.json` again and rewrites its answers: `powershell -ExecutionPolicy Bypass -File tools/excel.ps1`.
 
 `tools/finance.py` rewrites `finance.json` from local copies of the two banking tools: `pip install -e ../bank-alm -e ../credit-risk`, then `python tools/finance.py`.
@@ -63,9 +69,7 @@ npm test                      # node --test
 | Path | |
 |---|---|
 | `index.html`, `site.css` | the front page |
-| `matchbook/` | `engine.js` the order book, `market.js` the traders, `view.js` the heat map, `bench.js` the speed test |
-| `contagion/` | `model.js` the banks and the clearing, `view.js` the network |
-| `recalc/` | `formula.js` the language, `sheet.js` the recalculation, `examples.js` the sheets, `show.js` number formats |
+| `matchbook/`, `contagion/`, `recalc/` | the programs, each with a README that says what every file does |
 | `apps.css`, `js/apps.js` | the programs' shared look, and their live previews on the front page |
 | `og/` | the pictures links to the site show when shared |
 | `js/math.js` | palettes, reference orbits, perturbation, dive targets: pure and tested |

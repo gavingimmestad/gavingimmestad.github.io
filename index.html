@@ -78,23 +78,38 @@
         </div>
         <ul class="cards programs">
           <li class="card">
-            <div class="live" aria-hidden="true"><canvas data-live="matchbook"></canvas></div>
+            <div class="live" aria-hidden="true"><noscript><img src="matchbook/still.webp" alt="" /></noscript><canvas data-live="matchbook"></canvas></div>
             <h3>matchbook</h3>
-            <p>A stock exchange's matching engine, with simulated traders to trade against. Leave an order, break some news, and watch who loses money on it. It gets through millions of orders a second, and a button times it on your own machine.</p>
+            <p>A stock exchange's matching engine, with simulated traders to trade against. Leave an order, break some news, and watch who loses money on it. Then follow one trade step by step, see three experiments on what trading really costs, and time the engine on your own machine.</p>
+            <dl class="facts">
+              <div><dt>17 million</dt><dd>orders a second, in a browser on a laptop</dd></div>
+              <div><dt>1.6¢ to 2.7¢</dt><dd>the spread, as traders who know more pile in</dd></div>
+              <div><dt>10.4¢ to 1.5¢</dt><dd>extra a share, buying 2,000 at once or in 60 pieces</dd></div>
+            </dl>
             <p class="stack">JavaScript · markets · simulation</p>
             <a class="card-link" href="matchbook/">Open the market <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
-            <div class="live" aria-hidden="true"><canvas data-live="contagion"></canvas></div>
+            <div class="live" aria-hidden="true"><noscript><img src="contagion/still.webp" alt="" /></noscript><canvas data-live="contagion"></canvas></div>
             <h3>contagion</h3>
-            <p>Forty made-up banks that lend to each other. Knock one over and watch who goes with it, then find out how much capital would have stopped it. Built on Eisenberg and Noe's model of who can still pay whom.</p>
+            <p>Forty made-up banks that lend to each other. Knock one over and watch who goes with it, and what sank each one. Then try eight ways to stop it, on a hundred banking systems at once. Built on Eisenberg and Noe's model of who can still pay whom.</p>
+            <dl class="facts">
+              <div><dt>57%</dt><dd>of big-bank failures take all 39 others down too</dd></div>
+              <div><dt>1%</dt><dd>stop with 15 to 38 down. It's nearly all or nothing</dd></div>
+              <div><dt>None</dt><dd>follow a single failure if no loan is over half the lender's capital</dd></div>
+            </dl>
             <p class="stack">JavaScript · banking · networks</p>
             <a class="card-link" href="contagion/">Knock over a bank <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
-            <div class="live sheet" data-live="recalc" aria-hidden="true"></div>
+            <div class="live sheet" data-live="recalc" aria-hidden="true"><noscript><img src="recalc/still.webp" alt="" /></noscript></div>
             <h3>recalc</h3>
-            <p>A spreadsheet written from scratch, with a company valuation, a mortgage and an options table to play with. Given the same 1,200 formulas, it and Microsoft Excel agree on 1,189, and the page explains the other 11.</p>
+            <p>A spreadsheet written from scratch, with a company valuation, a mortgage and an options table to play with. Change a number and only the cells that depend on it are worked out again. Pick any cell and it shows its working, piece by piece.</p>
+            <dl class="facts">
+              <div><dt>1,189 of 1,200</dt><dd>formulas match Microsoft Excel, and the page explains the other 11</dd></div>
+              <div><dt>0.95 ms</dt><dd>to redo 1,804 cells when the mortgage's rate changes</dd></div>
+              <div><dt>54</dt><dd>functions, each with an example to change</dd></div>
+            </dl>
             <p class="stack">JavaScript · parsers · finance</p>
             <a class="card-link" href="recalc/">Open the spreadsheet <span aria-hidden="true">→</span></a>
           </li>
@@ -193,7 +208,7 @@
             <h3>Credit: how bad a bad year gets</h3>
             <p>400,000 simulated years of defaults across 159 loans in eight sectors. Basel's capital formula assumes the whole economy is one factor and the bank has very many small loans. The simulation drops both assumptions. The violet line is the formula's world, before its maturity adjustment. Slide to see how much it matters whether sectors sink together.</p>
           </div>
-          <label class="fin-slider">How much sectors move together
+          <label class="fin-slider"><span>How much sectors move together</span>
             <span class="ends">apart</span><input type="range" min="0" max="4" step="1" value="2" /><span class="ends">in lockstep</span>
             <output>0.50</output>
           </label>
@@ -274,7 +289,7 @@
             <h3>Options: the smile Black-Scholes can't make</h3>
             <p>Black-Scholes assumes one volatility at every strike, so its implied volatility is flat. Markets charge more for crash protection. Heston lets volatility move with the stock; when the two are negatively correlated, as in stock markets, puts get dearer. Merton adds sudden jumps. These are six-month options priced by Fourier inversion and by summing over jumps, then turned back into Black-Scholes volatilities.</p>
           </div>
-          <label class="fin-slider">Heston's stock-volatility correlation ρ
+          <label class="fin-slider"><span>Heston's stock-volatility correlation ρ</span>
             <span class="ends">−0.9</span><input type="range" min="0" max="4" step="1" value="0" /><span class="ends">+0.3</span>
             <output>-0.9</output>
           </label>
