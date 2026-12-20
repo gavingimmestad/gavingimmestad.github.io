@@ -1,5 +1,6 @@
 // The maths behind the site's fractals. No DOM in here, so the tests can run it in Node.
-// The GPU shader in fractal.js runs the same perturbation loop as perturb() below.
+// The GPU shader in fractal.js runs the same perturbation loop as perturb() below, with jumpTable()'s
+// shortcuts through it.
 
 // Cosine palettes, colour(t) = a + b cos(2 pi (c t + d)), after Inigo Quilez.
 // The same fifteen schemes as the terminal explorer.
@@ -21,14 +22,6 @@ export const PALETTES = {
   aurora: { a: [0.3, 0.6, 0.5], b: [0.3, 0.4, 0.4], c: [1, 1, 1], d: [0.6, 0.1, 0.3] },
 };
 export const PALETTE_NAMES = Object.keys(PALETTES);
-
-const clamp01 = (v) => Math.min(1, Math.max(0, v));
-
-/** Palette colour at t as [r, g, b], each 0..1. */
-export function paletteColor(name, t) {
-  const p = PALETTES[name] ?? PALETTES.rainbow;
-  return [0, 1, 2].map((k) => clamp01(p.a[k] + p.b[k] * Math.cos(2 * Math.PI * (p.c[k] * t + p.d[k]))));
-}
 
 // Escape when |z|^2 passes this. Far beyond 4, so the smooth colouring has no seams.
 export const BAILOUT = 1e6;
@@ -66,7 +59,8 @@ function step(x, y, cre, cim, { fold, imag }) {
 
 /**
  * Reference orbit Z_0 = 0, Z_k+1 = f(Z_k) + C at the view centre, in doubles.
- * Stops after maxIter steps or once |Z|^2 passes BAILOUT. Returns [re0, im0, q0, re1, im1, q1, ...]
+ * Stops four steps after maxIter, or after |Z|^2 passes BAILOUT: the GPU takes steps four at a time,
+ * so it can look that far past the end. Returns [re0, im0, q0, re1, im1, q1, ...]
  * with q = re^2 - im^2 for the folds, worked out here in doubles: the GPU's float32 re and im
  * would lose it to cancellation near re = ±im, which is exactly where the fold needs it.
  */
@@ -75,10 +69,11 @@ export function referenceOrbit(cre, cim, maxIter, formula = 'mandelbrot') {
   const out = [0, 0, 0];
   let x = 0;
   let y = 0;
-  for (let k = 0; k < maxIter; k++) {
+  let end = maxIter + 4;
+  for (let k = 0; k < end; k++) {
     [x, y] = step(x, y, cre, cim, f);
     out.push(x, y, x * x - y * y);
-    if (x * x + y * y > BAILOUT) break;
+    if (x * x + y * y > BAILOUT) end = Math.min(end, k + 5);
   }
   return Float64Array.from(out);
 }
@@ -126,6 +121,89 @@ export function perturb(orbit, dcre, dcim, maxIter, formula = 'mandelbrot') {
   return -1;
 }
 
+// A jump may be off by this fraction of d: a tenth of a pixel or so at the edge of a 2400-pixel view.
+const JUMP_ERROR = 2 ** -14;
+// And d has to stay this much smaller than Z all the way, so that no jump skips a rebase.
+const JUMP_NEAR = 2 ** -4;
+
+/**
+ * Shortcuts along a Mandelbrot reference orbit. While d is small, the n steps from Z_m to Z_m+n
+ * come to d -> A d + C d^2 + B dc, so one jump does the work of all of them (bilinear
+ * approximation, with the square kept: it doubles the digits d may grow by before it's too big).
+ * Jumps are 4, 8, 16... steps long and start at m = 1 plus a multiple of their length, so they
+ * form a binary tree: node k's two halves are nodes 2k and 2k + 1, and the jump of 4 from m is
+ * node (leaves + m - 1) / 4. `reach` is the largest |dc| in the view.
+ * Returns eight floats a node, A, B, C and Z_m+n, and four more in `limits`: the |d|^2 it holds
+ * below, then the same for the jumps 2, 4 and 8 times as long from the same step (0 when there's none).
+ */
+export function jumpTable(orbit, reach) {
+  const steps = orbit.length / 3 - 2;
+  let leaves = 4;
+  while (leaves < steps) leaves *= 2;
+  const nodes = new Float32Array(leaves * 4);
+  const own = new Float32Array(leaves / 2);
+  const limits = new Float32Array(leaves * 2);
+  const t = new Float64Array(Math.max(0, steps) * 7); // A, B, C and the limit on |d|, for every jump of one length
+  for (let j = 0; j < steps; j++) {
+    const x = orbit[3 * j + 3];
+    const y = orbit[3 * j + 4];
+    t[7 * j] = 2 * x;
+    t[7 * j + 1] = 2 * y;
+    t[7 * j + 2] = t[7 * j + 4] = 1;
+    t[7 * j + 6] = x * x + y * y > BAILOUT ? 0 : JUMP_NEAR * Math.sqrt(x * x + y * y); // none past the escape
+  }
+  for (let n = 2, count = steps >> 1; count > 0; n *= 2, count >>= 1) {
+    for (let j = 0; j < count; j++) {
+      // the first half, p, then the second, q; the result goes where only finished ones are read from
+      const i = 14 * j;
+      const ax = t[i], ay = t[i + 1], bx = t[i + 2], by = t[i + 3], cx = t[i + 4], cy = t[i + 5], rp = t[i + 6];
+      const Ax = t[i + 7], Ay = t[i + 8], Bx = t[i + 9], By = t[i + 10], Cx = t[i + 11], Cy = t[i + 12], rq = t[i + 13];
+      const a = Math.sqrt(ax * ax + ay * ay);
+      const b = Math.sqrt(bx * bx + by * by) * reach;
+      const c = Math.sqrt(cx * cx + cy * cy);
+      const A = Math.sqrt(Ax * Ax + Ay * Ay) * JUMP_ERROR;
+      const C = Math.sqrt(Cx * Cx + Cy * Cy) * 2;
+      // p's limit, then q's seen through p, then where the d^3 left out would show; dc's share must stay small too
+      const r = C * b > A ? 0 : Math.min(rp, (rq - b) / (a + c * rp), Math.sqrt(A / (C * c)));
+      const ux = ax * ax - ay * ay;
+      const uy = 2 * ax * ay;
+      const o = 7 * j;
+      t[o] = ax * Ax - ay * Ay;
+      t[o + 1] = ax * Ay + ay * Ax;
+      t[o + 2] = Ax * bx - Ay * by + Bx;
+      t[o + 3] = Ax * by + Ay * bx + By;
+      t[o + 4] = Ax * cx - Ay * cy + Cx * ux - Cy * uy;
+      t[o + 5] = Ax * cy + Ay * cx + Cx * uy + Cy * ux;
+      t[o + 6] = r > 0 ? r : 0; // also turns the NaN of an overflow into "never"
+      if (n < 4) continue;
+      const k = leaves / n + j;
+      for (let f = 0; f < 6; f++) nodes[8 * k + f] = t[o + f];
+      nodes[8 * k + 6] = orbit[3 * (n * j + n + 1)];
+      nodes[8 * k + 7] = orbit[3 * (n * j + n + 1) + 1];
+      own[k] = t[o + 6] ** 2;
+    }
+  }
+  for (let k = 1; k < leaves / 2; k++) {
+    for (let up = 0; up < 4 && k % 2 ** up === 0; up++) limits[4 * k + up] = own[k >> up];
+  }
+  return { leaves, nodes, limits };
+}
+
+/**
+ * Where the pixels of a W x H canvas showing `view` fall in a picture, w x h, of another view: pixel p is at
+ * (x, y) + k p. Null when that picture can't stand in for the view: it's of something else, or too far away.
+ */
+export function placeIn({ view: from, w, h }, view, W, H) {
+  const pixel = from.width / w;
+  const k = view.width / W / pixel;
+  const x = w / 2 + (view.re - from.re) / pixel - (W / 2) * k;
+  const y = h / 2 + (FORMULAS[view.formula].flip * (view.im - from.im)) / pixel - (H / 2) * k;
+  const edge = 0.06 * w; // of the view may be missing, or it would lag behind every quick drag
+  const covers = Math.min(x, y) > -edge && x + W * k < w + edge && y + H * k < h + edge;
+  const same = from.formula === view.formula && from.palette === view.palette;
+  return same && covers && W * k > w / 2 ? { x, y, k } : null;
+}
+
 /** Plain iteration of C in doubles: the slow, obvious version, for checking perturb(). */
 export function direct(cre, cim, maxIter, formula = 'mandelbrot') {
   const f = FORMULAS[formula];
@@ -153,41 +231,13 @@ export const DIVES = [
   { name: 'Seahorse Valley', re: -0.7436438870371587, im: 0.13182590420531197, width: 4e-12, palette: 'ocean' },
   { name: 'Double spiral', re: -0.7756837680090538, im: 0.1364673682946901, width: 4e-12, palette: 'electric' },
   { name: 'Triple junction', re: -0.10109636384562212, im: 0.95628651080914151, width: 4e-12, palette: 'vapor' },
-  { name: 'Feigenbaum point', re: -1.4011551890920506, im: 0, width: 4e-12, palette: 'gold' },
+  { name: 'Feigenbaum point', re: -1.4011551890920506, im: 0, width: 3e-4, palette: 'gold' },
   { name: 'Quad junction', re: 0.36636298342276435, im: 0.59153377326144518, width: 4e-12, palette: 'aurora' },
   { name: 'A mini Mandelbrot', re: -1.7548776662466927, im: 0, width: 0.04, palette: 'lava' },
   { name: 'Burning Ship', formula: 'ship', re: -1.7626, im: -0.012, width: 0.075, palette: 'sunset' },
   { name: 'A small Celtic', formula: 'celtic', re: -1.7548776662466927, im: 0, width: 0.085, palette: 'vapor' },
   { name: 'A small Perpendicular Ship', formula: 'perp', re: -1.9407998065294848, im: 0, width: 0.004, palette: 'neon' },
 ];
-
-/**
- * Each value's rank among the escaped ones, 0 (fastest out) to 1 (slowest); -1 stays -1.
- * Ranking spreads characters and colours evenly over a frame however deep it is
- * (histogram equalisation), as the terminal explorer does.
- */
-export function ranks(values) {
-  // a native numeric sort and a binary search per cell: a comparator sort was a third of an ASCII frame
-  const sorted = Float64Array.from(values).filter((v) => v >= 0).sort();
-  const m = sorted.length;
-  const out = new Float32Array(values.length);
-  for (let i = 0; i < values.length; i++) {
-    const v = values[i];
-    if (!(v >= 0)) {
-      out[i] = -1;
-      continue;
-    }
-    let lo = 0;
-    let hi = m - 1;
-    while (lo < hi) {
-      const mid = (lo + hi) >> 1;
-      if (sorted[mid] < v) lo = mid + 1;
-      else hi = mid;
-    }
-    out[i] = m > 1 ? lo / (m - 1) : 1; // equal times share the lowest of their ranks
-  }
-  return out;
-}
 
 /** Characters for ASCII mode, sparse to dense, as in the terminal explorer. */
 export const RAMPS = { classic: ' .:-=+*#%@' };

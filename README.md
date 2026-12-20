@@ -22,7 +22,7 @@ Each has its own page, its own tests and no dependencies, and its preview on the
 
 - **A live deep zoom.** The background dives on its own through nine famous places (Seahorse Valley, a double spiral, the Feigenbaum point, a mini Mandelbrot, the Burning Ship, small copies of the Celtic and the Perpendicular Ship, and more) to about 10<sup>12</sup>×, with the 15 colour schemes from the terminal explorer.
 - **Explore mode.** Drag to move, scroll or pinch to zoom, double-click to dive, `space` for the autopilot, `a` for ASCII or the smooth picture, `p` for the next palette, `f` for the next formula (Mandelbrot, Burning Ship, Celtic, Buffalo, Perpendicular Ship, Tricorn), `r` to reset, `Esc` to leave. The address bar keeps a `#view=` link to wherever you are, so a view can be shared.
-- **ASCII mode, the default.** The same view drawn as coloured characters, ranked like the terminal explorer ranks them; `a` switches to the smooth GPU picture and back. The escape times come back from the GPU asynchronously, up to three frames in flight, so the page never waits on it.
+- **ASCII mode, the default.** The same view drawn as coloured characters, ranked like the terminal explorer ranks them; `a` switches to the smooth picture and back. The GPU does all of it, the ranking and the characters too, so the page never waits for anything to come back.
 - **A terminal window** playing frames recorded from the real program, including a dive 10<sup>28</sup>× deep and the 3D Mandelbulb.
 - **undersleep's preview**, which only plays when asked, because it flashes.
 - **Stress-testing a bank.** Interactive charts of real output from [bank-alm](https://github.com/gavingimmestad/bank-alm) and [credit-risk](https://github.com/gavingimmestad/credit-risk): pick one of the six Basel rate shocks to see the curve move and what each does to equity value, or slide how much sectors move together to see the loss tail against the Basel formula's. Every chart has a table of its numbers, and the tooltips work from the keyboard.
@@ -37,11 +37,15 @@ Plain float32 maths on a GPU turns to mush near 10<sup>5</sup>×. Instead, the p
 d(n+1) = 2·Z(n)·d(n) + d(n)² + dc
 ```
 
-When the full value `Z + d` gets smaller than `d`, or the reference runs out, the pixel carries on from `d = Z + d` at the start of the orbit (rebasing). That replaces the usual glitch detection, and it lets the reference escape early. The Burning Ship and its relatives fold `z²` with `abs()`: `|xy|`, `|x² − y²|` or `x|y|`. Each fold is perturbed exactly with `diffabs(c, d) = |c + d| − |c|`, worked out without cancellation. For `|x² − y²|` the orbit texture carries `x² − y²` as a third channel, computed in doubles, because float32 copies of `x` and `y` would lose it exactly where the fold needs it. Filaments thinner than a pixel stay visible on the Mandelbrot thanks to a distance estimate from the derivative `dz/dc`. The render resolution drops when frames get slow and recovers when there's room.
+When the full value `Z + d` gets smaller than `d`, or the reference runs out, the pixel carries on from `d = Z + d` at the start of the orbit (rebasing). That replaces the usual glitch detection, and it lets the reference escape early. The Burning Ship and its relatives fold `z²` with `abs()`: `|xy|`, `|x² − y²|` or `x|y|`. Each fold is perturbed exactly with `diffabs(c, d) = |c + d| − |c|`, worked out without cancellation. For `|x² − y²|` the orbit texture carries `x² − y²` as a third channel, computed in doubles, because float32 copies of `x` and `y` would lose it exactly where the fold needs it. Filaments thinner than a pixel stay visible on the Mandelbrot thanks to a distance estimate from the derivative `dz/dc`.
+
+Most of those steps are never taken one by one. While `d` is small, a whole stretch of the orbit comes to a single formula, `d → A·d + C·d² + B·dc`. The page works out `A`, `B` and `C` for stretches of 4, 8, 16 and more steps, and each pixel takes the longest jump its `d` allows (bilinear approximation, with the square kept). Points inside the set stop early as well: once the steps have squeezed everything around a point together, it's falling into a cycle and will never escape. And each formula has its own shader, so no pixel has to ask at every step which one it's on.
+
+Even so, a deep picture takes longer than a frame. So the smooth look draws each one a slice a frame, for where the view will be by the time it's done, and until then it shows the last one, moved and scaled to fit. The motion keeps the screen's pace while the resolution follows the GPU's, and a view that stops moving gets one more picture at full resolution.
 
 The depth limit is the centre itself: doubles carry about 16 digits, so the page stops near widths of 10<sup>-13</sup>. The terminal explorer gets past that with 1,100-bit BigInt centres.
 
-`js/math.js` holds all of the maths with no DOM, and the tests check it against plain iteration. That includes a float32 copy of the shader's loop at a 10<sup>11</sup>× zoom.
+`js/math.js` holds all of the maths with no DOM, and the tests check it against plain iteration. That includes float32 copies of the shader's loops, jumps and all, at zooms up to 10<sup>12</sup>×.
 
 ## Run it
 
@@ -72,8 +76,8 @@ npm test                      # node --test
 | `matchbook/`, `contagion/`, `recalc/` | the programs, each with a README that says what every file does |
 | `apps.css`, `js/apps.js` | the programs' shared look, and their live previews on the front page |
 | `og/` | the pictures links to the site show when shared |
-| `js/math.js` | palettes, reference orbits, perturbation, dive targets: pure and tested |
-| `js/fractal.js` | the WebGL2 renderer and the ASCII painter |
+| `js/math.js` | palettes, reference orbits, the jumps along them, dive targets: pure and tested |
+| `js/fractal.js` | the WebGL2 renderer, ASCII mode included |
 | `js/hero.js` | autopilot, explore mode, controls, adaptive resolution |
 | `js/terminal.js` | plays `frames.json` in the terminal window |
 | `js/charts.js`, `js/finance.js` | small SVG charts, and the banking section that draws `finance.json` with them |

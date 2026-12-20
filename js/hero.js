@@ -1,7 +1,7 @@
 // The hero: an autopilot that dives through famous places, and an explore mode you can steer.
 
-import { FractalRenderer, paintAscii } from './fractal.js';
-import { DIVES, FORMULAS, PALETTE_NAMES, RAMPS, formatZoom, iterationsFor } from './math.js';
+import { FractalRenderer } from './fractal.js';
+import { DIVES, FORMULAS, PALETTE_NAMES, formatZoom, iterationsFor } from './math.js';
 
 const FORMULA_NAMES = Object.keys(FORMULAS);
 
@@ -11,13 +11,40 @@ const FADE = 700; // ms, matches the CSS opacity transition
 const MIN_WIDTH = 2e-13; // past this, doubles run out of digits for the centre
 const CELL_W = 9; // ASCII cells in CSS pixels, twice as tall as wide
 const CELL_H = 18;
-const MONO = 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace';
 const STILL = { re: -0.7453, im: 0.1127, width: 0.012, formula: 'mandelbrot', palette: 'ocean' };
+
+/**
+ * Keeps up with the screen: more pixels of the smooth picture in a frame while frames come on time, fewer when
+ * they don't. What "on time" is, it learns in ASCII mode, where the page starts: those frames are cheap.
+ */
+export class Pacer {
+  load = 2e5; // pixels a frame
+  pace = 17; // ms between frames when nothing holds them up
+  gain = 1.03;
+  samples = [];
+
+  /** Take in the ms since the last frame. `most` is the pixels there are in a picture, or 0 to only learn the pace. */
+  tick(dt, most) {
+    this.samples.push(dt);
+    const time = this.samples.reduce((a, b) => a + b);
+    if (time < 250) return;
+    const mean = time / this.samples.length;
+    // it can rise, as the window may move to a slower screen, but there's none below 30 Hz: that's a slow GPU
+    this.pace = Math.min(34, this.pace * 1.1, this.samples.sort((a, b) => a - b)[this.samples.length >> 1]);
+    this.samples = [];
+    if (!most) return;
+    const aim = Math.max(7, this.pace * 1.02); // past 140 frames a second, sharper is worth more than quicker
+    const late = mean > aim;
+    const change = late ? (aim / mean) ** 2 : this.gain;
+    this.gain = late ? 1.03 : Math.min(1.25, this.gain ** 2); // feel the way up, then stride
+    // a floor, for when it's something else that holds the frames up, and a lid: a whole picture every 60 ms is plenty
+    this.load = Math.min((most * this.pace) / 60, Math.max(40000, this.load * change));
+  }
+}
 
 export function startHero(hero) {
   const $ = (sel) => hero.querySelector(sel);
   const canvas = $('#fractal');
-  const asciiCanvas = $('#fractal-ascii');
   const readout = $('#readout');
   const exploreButton = document.getElementById('explore');
   const autopilotButton = $('#autopilot');
@@ -48,12 +75,12 @@ export function startHero(hero) {
     userPalette: null,
     zoomAnim: null,
     cycle: 0,
-    quality: 0.6,
     visible: true,
     dirty: true,
     lost: false,
   };
   let diveIndex = 0;
+  const pacer = new Pacer();
 
   // ---- autopilot -------------------------------------------------------------------------
   function newPlan(now) {
@@ -141,11 +168,10 @@ export function startHero(hero) {
   }
 
   const pointers = new Map();
-  const isSurface = (el) => el === canvas || el === asciiCanvas;
 
   hero.addEventListener('pointerdown', (e) => {
-    if (!state.exploring || !isSurface(e.target)) return;
-    e.target.setPointerCapture(e.pointerId);
+    if (!state.exploring || e.target !== canvas) return;
+    canvas.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     hero.classList.add('dragging');
     setAutopilot(false);
@@ -187,7 +213,7 @@ export function startHero(hero) {
   );
 
   hero.addEventListener('dblclick', (e) => {
-    if (!state.exploring || !isSurface(e.target)) return;
+    if (!state.exploring || e.target !== canvas) return;
     const r = box();
     animateZoom(e.clientX - r.left, e.clientY - r.top, e.shiftKey ? 4 : 0.25);
   });
@@ -285,50 +311,40 @@ export function startHero(hero) {
   autopilotButton.setAttribute('aria-pressed', String(state.autopilot));
 
   // ---- drawing ----------------------------------------------------------------------------
-  const actx = asciiCanvas.getContext('2d');
-
-  function drawAscii(v, maxIter) {
-    const r = asciiCanvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cols = Math.max(10, Math.floor(r.width / CELL_W));
-    const rows = Math.max(5, Math.floor(r.height / CELL_H));
-    const W = Math.round(r.width * dpr);
-    const H = Math.round(r.height * dpr);
-    if (asciiCanvas.width !== W || asciiCanvas.height !== H) {
-      asciiCanvas.width = W;
-      asciiCanvas.height = H;
-    }
-    const values = renderer.encode(v, maxIter, cols, rows, CELL_H / CELL_W);
-    if (renderer.pending.length) state.dirty = true; // come back until the GPU's answers are in
-    if (!values) return;
-    actx.setTransform(dpr, 0, 0, dpr, ((r.width - cols * CELL_W) / 2) * dpr, ((r.height - rows * CELL_H) / 2) * dpr);
-    // size the font so one character advances exactly one cell, whatever monospace font we get
-    actx.font = `16px ${MONO}`;
-    const size = (16 * CELL_W) / actx.measureText('M').width;
-    actx.font = `${size.toFixed(2)}px ${MONO}`;
-    actx.textBaseline = 'top';
-    paintAscii(actx, values, cols, rows, CELL_W, CELL_H, v.palette, RAMPS.classic, state.cycle);
-  }
-
-  function drawGpu(v, maxIter) {
+  /** Draw the view. Returns whether that's it, or there's more to come even if nothing moves. */
+  function draw(v, now, moved) {
     const r = canvas.getBoundingClientRect();
-    const scale = Math.min(window.devicePixelRatio || 1, 1.5) * state.quality;
+    const scale = Math.min(window.devicePixelRatio || 1, 2);
     const W = Math.max(1, Math.round(r.width * scale));
     const H = Math.max(1, Math.round(r.height * scale));
     if (canvas.width !== W || canvas.height !== H) {
       canvas.width = W;
       canvas.height = H;
     }
-    renderer.draw(v, maxIter, state.cycle);
+    if (state.ascii) {
+      renderer.drawAscii(v, iterationsFor(v.width), state.cycle, Math.round(CELL_W * scale), Math.round(CELL_H * scale));
+      return true;
+    }
+    return renderer.draw(v, pacer.load, (atOnce) => {
+      // the longer a picture may take, the sharper it can be, but the further the view has moved on by then
+      const ms = !moved ? (state.autopilot ? 250 : Infinity) : state.autopilot ? 150 : 100;
+      const frames = atOnce ? 4 : ms / pacer.pace;
+      const pixels = Math.min(W * H, Math.max((W * H) / 16, pacer.load * frames));
+      const size = Math.sqrt(pixels / (W * H));
+      let view = v;
+      if (state.autopilot && !atOnce) view = planView(state.plan, now + (pixels / pacer.load) * pacer.pace); // where it will be by then
+      else if (moved && !atOnce) view = { ...v, width: v.width * 1.15 }; // some to spare on every side
+      return { view, cycle: state.cycle, w: Math.round(W * size), h: Math.round(H * size), still: ms === Infinity };
+    });
   }
 
   let readoutAt = 0;
-  function updateReadout(now, maxIter) {
-    if (now - readoutAt < 120) return;
+  function updateReadout(now, moved) {
+    if (moved && now - readoutAt < 120) return;
     readoutAt = now;
     const v = state.view;
     const zoom = formatZoom(v.width, FORMULAS[v.formula].home.width);
-    const iters = `${maxIter.toLocaleString('en-US')} iterations`;
+    const iters = `${iterationsFor(v.width).toLocaleString('en-US')} iterations`;
     let text;
     if (state.autopilot && state.plan) text = `Autopilot · ${state.plan.dive.name} · ${zoom} · ${iters}`;
     else if (state.exploring) {
@@ -338,20 +354,9 @@ export function startHero(hero) {
     if (readout.textContent !== text) readout.textContent = text;
   }
 
-  // Lower the resolution when frames are slow and raise it when there is room.
-  let samples = [];
-  function adapt(dt) {
-    samples.push(dt);
-    if (samples.length < 10) return;
-    samples.sort((a, b) => a - b);
-    const typical = samples[5];
-    samples = [];
-    if (typical > 36 && state.quality > 0.3) state.quality = Math.max(0.3, state.quality * 0.8);
-    else if (typical < 21 && state.quality < 1) state.quality = Math.min(1, state.quality * 1.12);
-  }
-
   let last = performance.now();
-  let drewLast = false;
+  let wasMoving = false;
+  let before = state.view;
   function frame(now) {
     if (state.lost) return;
     requestAnimationFrame(frame);
@@ -360,7 +365,7 @@ export function startHero(hero) {
     const dt = now - last;
     last = now;
     if (dt > 250 && state.plan) state.plan.start += dt; // paused: don't skip ahead
-    if (drewLast && !state.ascii && dt < 250) adapt(dt);
+    if (wasMoving && dt < 250) pacer.tick(dt, state.ascii ? 0 : canvas.width * canvas.height);
 
     if (state.autopilot) {
       if (!state.plan) state.plan = newPlan(now);
@@ -379,13 +384,14 @@ export function startHero(hero) {
       if (Math.abs(z.left) < 1e-9) state.zoomAnim = null;
     }
 
-    drewLast = state.dirty;
+    wasMoving = false;
     if (!state.dirty) return;
-    state.dirty = false;
-    const maxIter = iterationsFor(state.view.width);
-    if (state.ascii) drawAscii(state.view, maxIter);
-    else drawGpu(state.view, maxIter);
-    updateReadout(now, maxIter);
+    const v = state.view;
+    const moved = v.re !== before.re || v.im !== before.im || v.width !== before.width;
+    before = v;
+    wasMoving = moved || state.autopilot;
+    state.dirty = !draw(v, now, moved) || moved; // once more at rest, for the readout's sake if nothing else
+    updateReadout(now, moved);
   }
 
   canvas.addEventListener('webglcontextlost', (e) => {

@@ -23,7 +23,6 @@
 .app-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border-top: 1px solid var(--border); }
 .app-bar .gap { flex: 1; min-width: 12px; }
 .app-bar .row-end { flex-basis: 100%; }
-.app-bar .chip, .app-panel .chip { backdrop-filter: none; }
 .chip:disabled { opacity: 0.45; cursor: default; }
 .chip.buy { border-color: rgba(94, 231, 255, 0.5); }
 .chip.sell { border-color: rgba(255, 106, 213, 0.5); }

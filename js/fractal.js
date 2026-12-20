@@ -2,37 +2,151 @@
 // here in JavaScript and handed to the shader as a texture, and each pixel then follows only
 // its tiny difference from that orbit, in float32 (perturbation, see math.js). That reaches
 // about 10^12x, where plain float32 maths would turn to mush near 10^5x.
+// Nothing is ever read back from the GPU, ASCII mode included: waiting for it costs more than the maths.
 
-import { BAILOUT, FORMULAS, PALETTES, iterationsFor, paletteColor, ranks, referenceOrbit } from './math.js';
+import { BAILOUT, FORMULAS, PALETTES, RAMPS, iterationsFor, jumpTable, placeIn, referenceOrbit } from './math.js';
 
-const ORBIT_W = 1024;
+const ROW = 1024; // texels in a row of the orbit and jump textures
+const SHALLOW = 2e-6; // pixels wider than this need no reference orbit: float32 can place them
+const BINS = 2048; // of the escape-time histogram behind ASCII mode
+const MONO = 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace';
 
-const VERT = `#version 300 es
-in vec2 a_pos;
-void main() { gl_Position = vec4(a_pos, 0.0, 1.0); }`;
-
-const FRAG = `#version 300 es
+const HEAD = `#version 300 es
 precision highp float;
 precision highp int;
-uniform highp sampler2D u_orbit;
-uniform int u_len;
-uniform int u_maxIter;
-uniform vec2 u_res;
-uniform vec2 u_pixel;
-uniform vec2 u_center;
-uniform int u_fold;
-uniform int u_imag;
+`;
+
+const PALETTE = `
 uniform vec3 u_pa;
 uniform vec3 u_pb;
 uniform vec3 u_pc;
 uniform vec3 u_pd;
 uniform float u_cycle;
+vec3 palette(float t) { return clamp(u_pa + u_pb * cos(6.2831853 * (u_pc * (t + u_cycle) + u_pd)), 0.0, 1.0); }
+`;
+
+const OUT = `(r2 > ${BAILOUT.toFixed(1)})`;
+// Less than a hundredth of a pixel from the set, so it's drawn as dark as a pixel gets, whatever its escape time.
+const DARK = '(u_encode == 0 && dot(der, der) > 1e5 * (r2 + 1.0))';
+
+// The loop, one step at a time: the same folds as perturb() in math.js.
+const stepping = (fold, imag, deep) => `
+  ${deep ? '' : 'const '}vec3 Z = vec3(0.0); // the reference: x, y, and x^2 - y^2 for the folds
+  int m = 0;
+  while (i < limit) {
+    squeeze *= 4.0 * r2;
+${!fold && !imag ? `
+    der = 2.0 * mul(z, der) + vec2(u_pixel.x, 0.0);
+    d = mul(d, d) + c;` : `
+    float cross = Z.x * d.y + Z.y * d.x + d.x * d.y;
+    float nx = (2.0 * Z.x + d.x) * d.x - (2.0 * Z.y + d.y) * d.y;
+    ${[
+      'float ny = 2.0 * cross;',
+      'float ny = 2.0 * diffabs(Z.x * Z.y, cross);',
+      'float ny = -2.0 * cross;',
+      'float D = diffabs(Z.y, d.y); float ny = -2.0 * (Z.x * D + d.x * (abs(Z.y) + D));',
+    ][imag]}
+    d = vec2(${fold ? 'diffabs(Z.z, nx)' : 'nx'}, ny) + ${deep ? 'dc' : 'c'};`}
+    i++;
+    ${deep ? 'm++; Z = texel(u_orbit, m).xyz;' : ''}
+    z = Z.xy + d;
+    r2 = dot(z, z);
+    if (${OUT} || squeeze < 1e-18) break;
+    ${deep ? 'if (r2 < dot(d, d) || m >= u_len - 1) { d = z; m = 0; Z = vec3(0.0); }' : ''}
+  }`;
+
+// The deep Mandelbrot's loop. What holds the GPU up here is reading textures, not the sums, so it takes
+// steps in fours, or all at once where jumpTable() in math.js has a jump that's good for this d.
+// Point Z_1 is c itself; after it, texel 2j of the orbit holds Z_4j+2 and Z_4j+3, and 2j + 1 the next two.
+const JUMPING = `
+  vec2 Z = vec2(0.0);
+  int j = 0;
+  while (i < limit && squeeze > 1e-18 && !${OUT} && !${DARK}) {
+    if (r2 < dd || i == 0) { // the start, or a rebase: step from 0 to Z_1
+      squeeze *= 4.0 * r2;
+      der = 2.0 * mul(z, der) + vec2(u_pixel.x, 0.0);
+      d = mul(z, z) + dc;
+      Z = u_center;
+      z = Z + d;
+      r2 = dot(z, z);
+      dd = dot(d, d);
+      i++;
+      j = 0;
+      if (${OUT} || r2 < dd) continue;
+    }
+    int node = u_leaves + j;
+    vec4 most = texel(u_limits, node);
+    if (dd < most.x) {
+      int up = 0; // levels of the tree
+      while (dd < most.w) {
+        up += 3;
+        most = texel(u_limits, node >> up);
+      }
+      up += int(dd < most.y) + int(dd < most.z);
+      int n = 1 << up;
+      node >>= up;
+      vec4 ab = texel(u_jumps, 2 * node);
+      vec4 cz = texel(u_jumps, 2 * node + 1);
+      vec2 cd = mul(cz.xy, d);
+      vec2 slope = ab.xy + 2.0 * cd;
+      squeeze *= dot(slope, slope);
+      der = mul(slope, der) + ab.zw * u_pixel.x;
+      d = mul(ab.xy + cd, d) + mul(ab.zw, dc);
+      Z = cz.zw;
+      z = Z + d;
+      r2 = dot(z, z);
+      dd = dot(d, d);
+      i += 4 * n;
+      j += n;
+    } else {
+      vec4 a = texel(u_orbit, 2 * j);
+      vec4 b = texel(u_orbit, 2 * j + 1);
+      bool go = true; // not a break: this way the compiler can unroll the loop
+      for (int k = 0; k < 4; k++) if (go) {
+        squeeze *= 4.0 * r2;
+        der = 2.0 * mul(z, der) + vec2(u_pixel.x, 0.0);
+        d = mul(Z + z, d) + dc;
+        Z = a.xy;
+        z = Z + d;
+        r2 = dot(z, z);
+        dd = dot(d, d);
+        i++;
+        go = !${OUT} && r2 >= dd;
+        a = vec4(a.zw, b.xy);
+        b.xy = b.zw;
+      }
+      j++;
+    }
+  }`;
+
+// One triangle over the whole target, made from the vertex numbers alone.
+const COVER = `${HEAD}
+void main() { gl_Position = vec4(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0, 0.0, 1.0); }`;
+
+/**
+ * A program for each formula and depth, so that no pixel stops to ask, every step, which one it's on.
+ * The deep ones follow the difference d from the reference orbit Z. The shallow ones are the same loop
+ * with a reference that stays at 0, so that d is z itself and there's no texture to read.
+ */
+function fractal({ fold, imag }, deep) {
+  const mandelbrot = !fold && !imag; // the only one with jumps, and with a derivative to shade by
+  return `${HEAD}${PALETTE}
+uniform highp sampler2D u_orbit;
+uniform highp sampler2D u_jumps;
+uniform highp sampler2D u_limits;
+uniform int u_len;
+uniform int u_leaves;
+uniform int u_maxIter;
+uniform vec2 u_res;
+uniform vec2 u_pixel;
+uniform vec2 u_center;
+uniform vec2 u_offset;
 uniform int u_encode;
 out vec4 outColor;
 
-// x, y and x^2 - y^2 of the reference at step m
-// shifts, not % and /: integer division is slow on GPUs, and m is never negative
-vec3 orbit(int m) { return texelFetch(u_orbit, ivec2(m & ${ORBIT_W - 1}, m >> ${Math.log2(ORBIT_W)}), 0).xyz; }
+// shifts, not % and /: integer division is slow on GPUs, and indices are never negative
+vec4 texel(highp sampler2D t, int k) { return texelFetch(t, ivec2(k & ${ROW - 1}, k >> ${Math.log2(ROW)}), 0); }
+vec2 mul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 
 float diffabs(float c, float d) {
   float cd = c + d;
@@ -40,299 +154,390 @@ float diffabs(float c, float d) {
   return cd > 0.0 ? d + 2.0 * c : -d;
 }
 
+vec2 dc, c;
+vec2 z = vec2(0.0);
+vec2 d = vec2(0.0);
+vec2 der = vec2(0.0); // dz/dc, per pixel: per unit of the plane it would overflow when deep
+float r2 = 0.25; // |z|^2, or what makes the first step's squeeze 1
+float dd = 0.0; // |d|^2
+float squeeze = 1.0; // |dz_i / dz_1|^2
+int i = 0;
+
 void main() {
-  vec2 dc = (gl_FragCoord.xy - 0.5 * u_res) * u_pixel;
-  vec2 d = vec2(0.0);
-  vec2 der = vec2(0.0);
-  int m = 0;
-  float r2 = 0.0;
-  int i = 0;
-  bool escaped = false;
-  bool mandelbrot = u_fold == 0 && u_imag == 0;
+  dc = (gl_FragCoord.xy - 0.5 * u_res) * u_pixel + u_offset;
+  c = u_center + dc;
   int limit = u_maxIter;
-  if (mandelbrot && u_res.x * u_pixel.x > 1e-3) {
+${mandelbrot ? `
+  if (u_res.x * u_pixel.x > 1e-3) {
     // the main cardioid and the period-2 bulb are in the set: no need to iterate them.
     // Only while float32 can still place c, so only zoomed out.
-    vec2 c = u_center + dc;
     float x = c.x - 0.25, q = x * x + c.y * c.y;
     if (q * (q + x) <= 0.25 * c.y * c.y || (c.x + 1.0) * (c.x + 1.0) + c.y * c.y <= 0.0625) limit = 0;
-  }
-  vec3 Z = vec3(0.0); // orbit(0): one texture read per step, carried over to the next
-  for (; i < limit; i++) {
-    if (mandelbrot) { // only the Mandelbrot's shading uses dz/dc
-      vec2 z = Z.xy + d;
-      der = 2.0 * vec2(z.x * der.x - z.y * der.y, z.x * der.y + z.y * der.x) + vec2(1.0, 0.0);
-    }
-    // the same folds as perturb() in math.js: 1 = 2|xy|, 2 = -2xy, 3 = -2x|y|
-    float cross = Z.x * d.y + Z.y * d.x + d.x * d.y;
-    float nx = (2.0 * Z.x + d.x) * d.x - (2.0 * Z.y + d.y) * d.y;
-    float ny = 2.0 * cross;
-    if (u_imag == 1) ny = 2.0 * diffabs(Z.x * Z.y, cross);
-    else if (u_imag == 2) ny = -ny;
-    else if (u_imag == 3) {
-      float D = diffabs(Z.y, d.y);
-      ny = -2.0 * (Z.x * D + d.x * (abs(Z.y) + D));
-    }
-    d = vec2(u_fold == 1 ? diffabs(Z.z, nx) : nx, ny) + dc;
-    m++;
-    Z = orbit(m);
-    vec2 z = Z.xy + d;
-    r2 = dot(z, z);
-    if (r2 > ${BAILOUT.toFixed(1)}) { escaped = true; break; }
-    if (r2 < dot(d, d) || m >= u_len - 1) { d = z; m = 0; Z = vec3(0.0); }
-  }
-  if (!escaped) {
-    outColor = u_encode == 1 ? vec4(0.0, 0.0, 1.0, 1.0) : vec4(0.0, 0.0, 0.0, 1.0);
+  }` : ''}
+  // Once the steps have squeezed everything near z_1 together, the point is falling into a cycle: it's inside.
+  // Just outside a cusp the squeeze reaches about i^-4 before the point gets away, so the limit stays clear of that.
+  ${mandelbrot && deep ? JUMPING : stepping(fold, imag, deep)}
+  if (!${OUT}${mandelbrot && deep ? ` && !${DARK}` : ''}) {
+    outColor = vec4(0.0, 0.0, float(u_encode), 1.0);
     return;
   }
-  float nu = float(i) + 1.0 - log2(0.5 * log(r2));
+  float nu = float(i) - log2(0.5 * log(max(r2, 8.0))); // a dark one hasn't got out yet
   if (u_encode == 1) {
     float v = floor(clamp(nu / float(u_maxIter), 0.0, 1.0) * 65535.0);
     outColor = vec4(floor(v / 256.0) / 255.0, mod(v, 256.0) / 255.0, 0.0, 1.0);
     return;
   }
-  float t = u_cycle + sqrt(max(nu, 0.0)) * 0.22;
-  vec3 col = clamp(u_pa + u_pb * cos(6.2831853 * (u_pc * t + u_pd)), 0.0, 1.0);
-  if (mandelbrot) {
-    // distance to the set in pixels: filaments thinner than a pixel still show as dark lines
-    float dist = sqrt(r2) * 0.5 * log(r2) / max(length(der), 1e-30);
-    float px = dist / abs(u_pixel.x);
-    col *= mix(0.08, 1.0, smoothstep(0.0, 1.0, pow(clamp(px * 0.35, 0.0, 1.0), 0.6)));
-  }
+  vec3 col = palette(sqrt(max(nu, 0.0)) * 0.22);
+${mandelbrot ? `
+  // distance to the set in pixels: filaments thinner than a pixel still show as dark lines
+  float px = sqrt(r2) * 0.5 * log(r2) / max(length(der), 1e-30);
+  col *= mix(0.08, 1.0, smoothstep(0.0, 1.0, pow(clamp(px * 0.35, 0.0, 1.0), 0.6)));` : ''}
   outColor = vec4(col, 1.0);
 }`;
-
-function compile(gl, type, source) {
-  const shader = gl.createShader(type);
-  gl.shaderSource(shader, source);
-  gl.compileShader(shader);
-  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(shader) || 'shader failed to compile');
-  return shader;
 }
 
-/** The GPU half: draws a view, or encodes it into a small grid of escape times for ASCII. */
+// ASCII mode ranks each cell among the frame's escape times (histogram equalisation), the way the
+// terminal explorer does, and the rank picks both its character and its colour. TALLY counts, for
+// each row of cells, how many escape before each of BINS evenly spaced times; SUM adds up the rows;
+// then every cell looks its own time up there.
+const CELLS = `
+uniform highp sampler2D u_grid;
+uniform ivec2 u_cells;
+// a cell's escape time in bins, or -1 inside the set
+float time(ivec2 at) {
+  vec4 g = texelFetch(u_grid, at, 0);
+  return g.b > 0.5 ? -1.0 : (g.r * 256.0 + g.g) * ${((255 * BINS) / 65536).toFixed(8)};
+}
+`;
+
+const TALLY = `${HEAD}${CELLS}
+out uvec4 count;
+void main() {
+  vec4 ends = floor(gl_FragCoord.x) * 4.0 + vec4(1.0, 2.0, 3.0, 4.0); // four bins to a texel
+  count = uvec4(0u);
+  for (int x = 0; x < u_cells.x; x++) {
+    float t = time(ivec2(x, gl_FragCoord.y));
+    if (t >= 0.0) count += uvec4(lessThan(vec4(t), ends));
+  }
+}`;
+
+const SUM = `${HEAD}
+uniform highp usampler2D u_tally;
+uniform ivec2 u_cells;
+out uvec4 count;
+void main() {
+  count = uvec4(0u);
+  for (int y = 0; y < u_cells.y; y++) count += texelFetch(u_tally, ivec2(gl_FragCoord.x, y), 0);
+}`;
+
+// Each cell is a small rectangle cut from a strip of the ramp's characters, no taller than the character itself:
+// empty pixels cost as much as full ones. Blank ones aren't drawn.
+const GLYPHS = `${HEAD}${CELLS}${PALETTE}
+uniform highp usampler2D u_ranks;
+uniform vec2 u_cell;
+uniform vec2 u_ink[${RAMPS.classic.length}]; // where each character starts and ends, in pixels from the top of its cell
+flat out vec3 v_col;
+out vec2 v_at;
+float before(int bin) { return bin < 0 ? 0.0 : float(texelFetch(u_ranks, ivec2(bin >> 2, 0), 0)[bin & 3]); }
+void main() {
+  ivec2 at = ivec2(gl_InstanceID % u_cells.x, gl_InstanceID / u_cells.x);
+  float t = time(at);
+  int bin = int(t);
+  float rank = mix(before(bin - 1), before(bin), fract(t)) / max(before(${BINS - 1}), 1.0);
+  int glyph = min(int(rank * ${RAMPS.classic.length}.0), ${RAMPS.classic.length - 1});
+  v_at = vec2((gl_VertexID & 1) * int(u_cell.x), u_ink[glyph][gl_VertexID >> 1]);
+  vec2 corner = vec2(v_at.x, u_cell.y - v_at.y) / u_cell;
+  v_at.x += float(glyph) * u_cell.x;
+  v_col = palette(rank) * (0.35 + 0.65 * rank);
+  gl_Position = t < 0.0 || glyph == 0 ? vec4(2.0) : vec4((vec2(at) + corner) / vec2(u_cells) * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+const INK = `${HEAD}
+uniform highp sampler2D u_glyphs;
+flat in vec3 v_col;
+in vec2 v_at;
+out vec4 outColor;
+void main() { outColor = vec4(v_col * texelFetch(u_glyphs, ivec2(v_at), 0).a, 1.0); }`;
+
+// A finished picture, moved and scaled to where the view is now.
+const SHOW = `${HEAD}
+uniform highp sampler2D u_picture;
+uniform vec2 u_size; // the picture may fill only a corner of its texture
+uniform vec2 u_from;
+uniform float u_step;
+out vec4 outColor;
+void main() {
+  vec2 at = clamp(u_from + gl_FragCoord.xy * u_step, vec2(0.5), u_size - 0.5);
+  outColor = vec4(texture(u_picture, at / vec2(textureSize(u_picture, 0))).rgb, 1.0);
+}`;
+
+const PICTURES = ['picture 1', 'picture 2'];
+const TEXTURES = ['u_orbit', 'u_jumps', 'u_limits', 'u_grid', 'u_tally', 'u_ranks', 'u_glyphs', ...PICTURES]; // each keeps its own unit
+
 export class FractalRenderer {
   constructor(canvas) {
     const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
     this.canvas = canvas;
-
-    const program = gl.createProgram();
-    gl.attachShader(program, compile(gl, gl.VERTEX_SHADER, VERT));
-    gl.attachShader(program, compile(gl, gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) || 'shader failed to link');
-    this.program = program;
-    gl.useProgram(program);
-    this.u = {};
-    for (const name of ['u_orbit', 'u_len', 'u_maxIter', 'u_res', 'u_pixel', 'u_center', 'u_fold', 'u_imag', 'u_pa', 'u_pb', 'u_pc', 'u_pd', 'u_cycle', 'u_encode']) {
-      this.u[name] = gl.getUniformLocation(program, name);
+    this.programs = {};
+    this.textures = {};
+    this.fbos = {};
+    for (const [unit, name] of TEXTURES.entries()) {
+      this.textures[name] = gl.createTexture();
+      gl.activeTexture(gl.TEXTURE0 + unit);
+      gl.bindTexture(gl.TEXTURE_2D, this.textures[name]);
+      const filter = PICTURES.includes(name) ? gl.LINEAR : gl.NEAREST;
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     }
-
-    const quad = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-    const loc = gl.getAttribLocation(program, 'a_pos');
-    gl.enableVertexAttribArray(loc);
-    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-
-    this.orbitTex = gl.createTexture();
-    gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.orbitTex);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.uniform1i(this.u.u_orbit, 0);
-    this.orbitKey = '';
-
-    this.gridTex = null;
-    this.gridFbo = null;
-    this.gridSize = [0, 0];
+    this.image('u_ranks', gl.RGBA32UI, BINS / 4, 1, gl.RGBA_INTEGER, gl.UNSIGNED_INT);
+    this.orbit = {};
+    this.gridKey = '';
+    this.cells = '';
+    this.ink = new Float32Array(2 * RAMPS.classic.length);
+    this.size = '';
+    // Asked for all at once, they're built side by side: what the first picture needs, and the deep one for later.
+    this.build('mandelbrot', COVER, fractal(FORMULAS.mandelbrot, false));
+    this.build('tally', COVER, TALLY);
+    this.build('sum', COVER, SUM);
+    this.build('glyphs', GLYPHS, INK);
+    this.build('mandelbrot deep', COVER, fractal(FORMULAS.mandelbrot, true));
+    this.use('mandelbrot'); // fail here, not mid-frame, if shaders don't work
   }
 
-  /** Upload the reference orbit for a view, unless it is the one already there. */
-  setOrbit(view, maxIter) {
-    const key = `${view.re},${view.im},${maxIter},${view.formula}`;
-    if (key === this.orbitKey) return;
-    this.orbitKey = key;
-    const orbit = referenceOrbit(view.re, view.im, maxIter, view.formula);
-    const len = orbit.length / 3;
-    const rows = Math.ceil(len / ORBIT_W);
-    const data = new Float32Array(ORBIT_W * rows * 3);
-    data.set(orbit);
+  /** Start building a program. It happens in the background, as long as nobody asks how it went. */
+  build(name, vertex, fragment) {
     const gl = this.gl;
-    gl.bindTexture(gl.TEXTURE_2D, this.orbitTex);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB32F, ORBIT_W, rows, 0, gl.RGB, gl.FLOAT, data);
-    gl.uniform1i(this.u.u_len, len);
+    const program = gl.createProgram();
+    const shaders = [[gl.VERTEX_SHADER, vertex], [gl.FRAGMENT_SHADER, fragment]].map(([type, source]) => {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+      return shader;
+    });
+    gl.linkProgram(program);
+    return (this.programs[name] = { program, shaders, u: null });
   }
 
-  setCommon(view, maxIter, cycle) {
+  /** Switch to a program, built now if it wasn't already, and return its uniforms. */
+  use(name, vertex, fragment) {
     const gl = this.gl;
-    const p = PALETTES[view.palette] ?? PALETTES.rainbow;
-    gl.useProgram(this.program);
-    this.setOrbit(view, maxIter);
-    gl.uniform1i(this.u.u_maxIter, maxIter);
-    gl.uniform2f(this.u.u_center, view.re, view.im);
-    const f = FORMULAS[view.formula] ?? FORMULAS.mandelbrot;
-    gl.uniform1i(this.u.u_fold, f.fold ? 1 : 0);
-    gl.uniform1i(this.u.u_imag, f.imag);
-    gl.uniform3fv(this.u.u_pa, p.a);
-    gl.uniform3fv(this.u.u_pb, p.b);
-    gl.uniform3fv(this.u.u_pc, p.c);
-    gl.uniform3fv(this.u.u_pd, p.d);
-    gl.uniform1f(this.u.u_cycle, cycle);
+    const p = this.programs[name] ?? this.build(name, vertex, fragment);
+    gl.useProgram(p.program);
+    if (!p.u) {
+      if (!gl.getProgramParameter(p.program, gl.LINK_STATUS)) throw new Error(p.shaders.map((s) => gl.getShaderInfoLog(s)).join('') || gl.getProgramInfoLog(p.program) || 'shader failed to link');
+      p.u = {};
+      for (let k = gl.getProgramParameter(p.program, gl.ACTIVE_UNIFORMS); k--; ) {
+        const u = gl.getActiveUniform(p.program, k).name;
+        p.u[u] = gl.getUniformLocation(p.program, u);
+      }
+      for (const [unit, t] of TEXTURES.entries()) gl.uniform1i(p.u[t], unit);
+    }
+    return p.u;
   }
 
-  /** Draw the view filling the canvas, whose backing size is already set. */
-  draw(view, maxIter, cycle = 0) {
+  /** Give one of the textures a size, and data if there is any. */
+  image(name, internal, w, h, format, type, data = null) {
     const gl = this.gl;
-    const { width: W, height: H } = this.canvas;
-    this.setCommon(view, maxIter, cycle);
-    const flip = FORMULAS[view.formula]?.flip ?? 1;
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    gl.viewport(0, 0, W, H);
-    gl.uniform2f(this.u.u_res, W, H);
-    gl.uniform2f(this.u.u_pixel, view.width / W, (flip * view.width) / W);
-    gl.uniform1i(this.u.u_encode, 0);
-    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.activeTexture(gl.TEXTURE0 + TEXTURES.indexOf(name));
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, format, type, data);
+  }
+
+  /** Fill one of the textures with floats, three or four to a texel. */
+  table(name, values, channels) {
+    const gl = this.gl;
+    const rows = Math.ceil(values.length / channels / ROW);
+    const data = new Float32Array(ROW * rows * channels);
+    data.set(values);
+    this.image(name, channels === 4 ? gl.RGBA32F : gl.RGB32F, ROW, rows, channels === 4 ? gl.RGBA : gl.RGB, gl.FLOAT, data);
+  }
+
+  /** Draw into one of the textures, or onto the canvas. */
+  target(name) {
+    const gl = this.gl;
+    if (name && !this.fbos[name]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, (this.fbos[name] = gl.createFramebuffer()));
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.textures[name], 0);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, name ? this.fbos[name] : null);
   }
 
   /**
-   * Escape times on a cols x rows grid of character cells (aspect = cell height / width).
-   * The grid is read back asynchronously so the page never waits on the GPU: this returns the
-   * newest finished grid (a few frames behind, or null at first). Up to three grids are in flight,
-   * because Chrome only reports a finished one a frame or more late; `pending` lists them.
+   * Have a reference orbit for a view on the GPU, and the jumps along it. `reach` is how far the view's corners are
+   * from its centre. Making them is most of what a frame asks of the processor, and any orbit nearby will do, so with
+   * `slack` over 1 they're made for that much more and kept for the views that follow. Not for long, though: jumps
+   * made for too wide a view are shorter than they could be. Sets this.orbit, which says where it starts.
    */
-  encode(view, maxIter, cols, rows, aspect) {
+  setOrbit({ re, im, formula }, maxIter, reach, slack) {
+    const old = this.orbit;
+    const need = Math.hypot(re - old.re, im - old.im) + reach;
+    if (old.formula === formula && maxIter <= old.maxIter && need <= old.reach && need * slack ** 2 >= old.reach) return;
+    this.orbit = { re, im, formula, maxIter: maxIter + 50, reach: reach * slack };
+    const orbit = referenceOrbit(re, im, this.orbit.maxIter, formula);
+    this.len = orbit.length / 3;
+    if (formula !== 'mandelbrot') return this.table('u_orbit', orbit, 3);
+    const { leaves, nodes, limits } = jumpTable(orbit, this.orbit.reach);
+    this.leaves = leaves / 4;
+    this.table('u_jumps', nodes, 4);
+    this.table('u_limits', limits, 4);
+    const pairs = new Float32Array((this.len - 2) * 2);
+    for (let m = 2; m < this.len; m++) {
+      pairs[2 * m - 4] = orbit[3 * m];
+      pairs[2 * m - 3] = orbit[3 * m + 1];
+    }
+    this.table('u_orbit', pairs, 4);
+  }
+
+  setPalette(u, view, cycle) {
     const gl = this.gl;
-    if (this.gridSize[0] !== cols || this.gridSize[1] !== rows) {
-      if (this.gridTex) gl.deleteTexture(this.gridTex);
-      if (this.gridFbo) gl.deleteFramebuffer(this.gridFbo);
-      this.gridTex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, this.gridTex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, cols, rows, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      this.gridFbo = gl.createFramebuffer();
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.gridFbo);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.gridTex, 0);
-      this.gridSize = [cols, rows];
-      this.gridData = new Uint8Array(cols * rows * 4);
-      gl.bindTexture(gl.TEXTURE_2D, this.orbitTex);
-      this.pbos ??= [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()];
-      for (const b of this.pbos) {
-        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, b);
-        gl.bufferData(gl.PIXEL_PACK_BUFFER, cols * rows * 4, gl.STREAM_READ);
-      }
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      for (const p of this.pending ?? []) gl.deleteSync(p.fence);
-      this.pending = [];
-      this.free = [...this.pbos];
-      this.grid = null;
+    const p = PALETTES[view.palette] ?? PALETTES.rainbow;
+    gl.uniform3fv(u.u_pa, p.a);
+    gl.uniform3fv(u.u_pb, p.b);
+    gl.uniform3fv(u.u_pc, p.c);
+    gl.uniform3fv(u.u_pd, p.d);
+    gl.uniform1f(u.u_cycle, cycle);
+  }
+
+  /** Run the fractal over a W x H target whose pixels are `aspect` times as tall as wide. */
+  iterate(view, maxIter, W, H, aspect, cycle, encode) {
+    const gl = this.gl;
+    const name = view.formula in FORMULAS ? view.formula : 'mandelbrot';
+    const pixel = view.width / W;
+    const deep = pixel < SHALLOW;
+    const u = this.use(deep ? `${name} deep` : name, COVER, fractal(FORMULAS[name], deep));
+    if (deep) {
+      this.setOrbit(view, maxIter, 0.5 * pixel * Math.hypot(W, H * aspect), encode ? 1.1 : 1);
+      gl.uniform1i(u.u_len, this.len);
+      gl.uniform1i(u.u_leaves, this.leaves);
+    }
+    this.setPalette(u, view, cycle);
+    gl.uniform1i(u.u_maxIter, maxIter);
+    const { re, im } = deep ? this.orbit : view;
+    gl.uniform2f(u.u_center, re, im);
+    gl.uniform2f(u.u_offset, view.re - re, view.im - im);
+    gl.uniform2f(u.u_res, W, H);
+    gl.uniform2f(u.u_pixel, pixel, FORMULAS[name].flip * pixel * aspect);
+    gl.uniform1i(u.u_encode, encode);
+    gl.viewport(0, 0, W, H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /**
+   * Show the view, filling the canvas. A deep picture takes longer than a frame, so the last finished one is
+   * shown, moved and scaled to fit, while the next is drawn, `load` pixels a frame. plan(atOnce) describes that
+   * next one: { view, cycle, w, h, still }. `atOnce` is true when nothing can stand in, so it can only take one
+   * frame; a still one is dropped once the view moves again.
+   * Returns whether the screen shows exactly this view, as sharp as it gets.
+   */
+  draw(view, load, plan) {
+    const gl = this.gl;
+    const { width: W, height: H } = this.canvas;
+    if (this.size !== `${W},${H}`) {
+      this.size = `${W},${H}`;
+      for (const name of PICTURES) this.image(name, gl.RGBA8, W, H, gl.RGBA, gl.UNSIGNED_BYTE);
+      this.shown = this.next = null;
+    }
+    let at = this.shown && placeIn(this.shown, view, W, H);
+    if (!at || (this.next?.still && this.next.view !== view)) this.next = null;
+    if (!at) {
+      this.slice(plan(true), Infinity);
+      at = placeIn(this.shown, view, W, H);
+    }
+    this.target(null);
+    const u = this.use('show', COVER, SHOW);
+    gl.uniform1i(u.u_picture, TEXTURES.indexOf(this.shown.name));
+    gl.uniform2f(u.u_size, this.shown.w, this.shown.h);
+    gl.uniform2f(u.u_from, at.x, at.y);
+    gl.uniform1f(u.u_step, at.k);
+    gl.viewport(0, 0, W, H);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    const done = this.shown.view === view && this.shown.w === W;
+    if (!done) {
+      const next = this.next ?? plan(false);
+      this.slice(next, next.still ? 4 * load : load); // with nothing moving, nobody sees a late frame
+    }
+    return done;
+  }
+
+  /** Draw the next rows of a picture, `load` pixels of them. Once it's finished, it's the one to show. */
+  slice(p, load) {
+    const gl = this.gl;
+    this.next = p;
+    p.name ??= PICTURES.find((name) => name !== this.shown?.name);
+    p.drawn ??= 0;
+    const rows = Math.min(p.h - p.drawn, Math.ceil(load / p.w));
+    this.target(p.name);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(0, p.drawn, p.w, rows);
+    this.iterate(p.view, iterationsFor(p.view.width), p.w, p.h, 1, p.cycle, 0);
+    gl.disable(gl.SCISSOR_TEST);
+    p.drawn += rows;
+    if (p.drawn < p.h) return;
+    this.shown = p;
+    this.next = null;
+  }
+
+  /** Draw the view as coloured characters, in cells of w x h canvas pixels. */
+  drawAscii(view, maxIter, cycle, w, h) {
+    const gl = this.gl;
+    const { width: W, height: H } = this.canvas;
+    const cols = Math.max(10, Math.floor(W / w));
+    const rows = Math.max(5, Math.floor(H / h));
+    const cells = `${cols},${rows},${w},${h}`;
+    if (cells !== this.cells) {
+      this.cells = cells;
       this.gridKey = '';
+      this.image('u_grid', gl.RGBA8, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE);
+      this.image('u_tally', gl.RGBA16UI, BINS / 4, rows, gl.RGBA_INTEGER, gl.UNSIGNED_SHORT);
+      this.image('u_glyphs', gl.RGBA8, w * RAMPS.classic.length, h, gl.RGBA, gl.UNSIGNED_BYTE, strip(w, h, this.ink));
     }
-    let done = null; // the newest finished grid; finished ones come back in order
-    while (this.pending.length && gl.clientWaitSync(this.pending[0].fence, 0, 0) !== gl.TIMEOUT_EXPIRED) {
-      if (done) this.free.push(done.pbo);
-      done = this.pending.shift();
-      gl.deleteSync(done.fence);
-    }
-    if (done) {
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, done.pbo);
-      gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.gridData);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      this.free.push(done.pbo);
-      // rows come back bottom-up; turn each cell into a smooth iteration count, or -1 inside
-      const { maxIter: it } = done;
-      const g = this.gridData;
-      const out = new Float32Array(cols * rows);
-      for (let y = 0; y < rows; y++) {
-        for (let x = 0; x < cols; x++) {
-          const k = ((rows - 1 - y) * cols + x) * 4;
-          out[y * cols + x] = g[k + 2] > 127 ? -1 : ((g[k] * 256 + g[k + 1]) / 65535) * it;
-        }
-      }
-      this.grid = out;
-    }
-    const key = `${view.re},${view.im},${view.width},${view.formula},${maxIter},${aspect}`;
-    if (key !== this.gridKey && this.free.length) {
+    const key = `${view.re},${view.im},${view.width},${view.formula},${maxIter}`;
+    if (key !== this.gridKey) {
       this.gridKey = key;
-      this.setCommon(view, maxIter, 0);
-      const flip = FORMULAS[view.formula]?.flip ?? 1;
-      const cell = view.width / cols;
-      gl.bindFramebuffer(gl.FRAMEBUFFER, this.gridFbo);
-      gl.viewport(0, 0, cols, rows);
-      gl.uniform2f(this.u.u_res, cols, rows);
-      gl.uniform2f(this.u.u_pixel, cell, flip * cell * aspect);
-      gl.uniform1i(this.u.u_encode, 1);
-      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-      const pbo = this.free.pop();
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pbo);
-      gl.readPixels(0, 0, cols, rows, gl.RGBA, gl.UNSIGNED_BYTE, 0);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      this.pending.push({ fence: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), maxIter, pbo });
-      gl.flush();
+      this.target('u_grid');
+      this.iterate(view, maxIter, cols, rows, h / w, 0, 1);
+      for (const [texture, name, source, h] of [['u_tally', 'tally', TALLY, rows], ['u_ranks', 'sum', SUM, 1]]) {
+        this.target(texture);
+        gl.uniform2i(this.use(name, COVER, source).u_cells, cols, rows);
+        gl.viewport(0, 0, BINS / 4, h);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
     }
-    return this.grid;
+    this.target(null);
+    const u = this.use('glyphs', GLYPHS, INK);
+    this.setPalette(u, view, cycle);
+    gl.uniform2i(u.u_cells, cols, rows);
+    gl.uniform2f(u.u_cell, w, h);
+    gl.uniform2fv(u['u_ink[0]'], this.ink);
+    gl.viewport((W - cols * w) >> 1, (H - rows * h) >> 1, cols * w, rows * h);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, cols * rows);
   }
 }
 
-/**
- * Paint escape times as coloured characters, the way the terminal explorer does: each cell's
- * rank among the frame's escape times (histogram equalisation) picks both its character and
- * its colour. Rows are drawn in white with one fillText each, then coloured in a single pass
- * by compositing a one-pixel-per-cell colour image over the glyphs, so a frame is cheap.
- */
-const scratch = { canvas: null, ctx: null, img: null };
-
-export function paintAscii(ctx, values, cols, rows, cellW, cellH, palette, ramp, cycle) {
-  const rank = ranks(values);
-
-  if (!scratch.canvas || scratch.canvas.width !== cols || scratch.canvas.height !== rows) {
-    scratch.canvas = document.createElement('canvas');
-    scratch.canvas.width = cols;
-    scratch.canvas.height = rows;
-    scratch.ctx = scratch.canvas.getContext('2d');
-    scratch.img = scratch.ctx.createImageData(cols, rows);
-  }
-  const px = scratch.img.data;
-  const N = ramp.length;
-  const lut = new Float32Array(256 * 3); // the palette once per frame, not once per cell
-  for (let k = 0; k < 256; k++) lut.set(paletteColor(palette, k / 255 + cycle), k * 3);
-  const lines = [];
-  for (let y = 0; y < rows; y++) {
-    let line = '';
-    for (let x = 0; x < cols; x++) {
-      const i = y * cols + x;
-      const b = rank[i];
-      if (b < 0) {
-        line += ' ';
-        continue;
-      }
-      line += ramp[Math.min(N - 1, Math.floor(b * N))];
-      const gain = 255 * (0.35 + 0.65 * b);
-      const c = Math.round(b * 255) * 3;
-      px[i * 4] = lut[c] * gain;
-      px[i * 4 + 1] = lut[c + 1] * gain;
-      px[i * 4 + 2] = lut[c + 2] * gain;
-      px[i * 4 + 3] = 255;
-    }
-    lines.push(line);
-  }
-  scratch.ctx.putImageData(scratch.img, 0, 0);
-
-  ctx.save();
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
-  ctx.restore();
-  ctx.globalCompositeOperation = 'source-over';
+/** The ramp's characters side by side, each in a cell of w x h pixels. Puts the rows each one covers in `ink`. */
+function strip(w, h, ink) {
+  const canvas = document.createElement('canvas');
+  canvas.width = w * RAMPS.classic.length;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  // size the font so one character advances exactly one cell, whatever monospace font we get
+  ctx.font = `100px ${MONO}`;
+  ctx.font = `${((100 * w) / ctx.measureText('M').width).toFixed(2)}px ${MONO}`;
+  ctx.textBaseline = 'top';
   ctx.fillStyle = '#fff';
-  for (let y = 0; y < rows; y++) ctx.fillText(lines[y], 0, y * cellH);
-  ctx.globalCompositeOperation = 'source-in';
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(scratch.canvas, 0, 0, cols * cellW, rows * cellH);
-  ctx.globalCompositeOperation = 'source-over';
+  [...RAMPS.classic].forEach((c, k) => {
+    ctx.fillText(c, k * w, 0);
+    // measured, not read back from the pixels: that's what trackers do, and browsers and blockers treat it as such
+    const { actualBoundingBoxAscent: up, actualBoundingBoxDescent: down } = ctx.measureText(c);
+    ink[2 * k] = Math.max(0, Math.floor(-up) - 1); // a row to spare, for soft edges
+    ink[2 * k + 1] = Math.min(h, Math.ceil(down) + 1);
+  });
+  return canvas;
 }
 
 export { iterationsFor };
