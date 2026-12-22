@@ -25,7 +25,6 @@ Of the 2,013 plans the controls can make, 9 keep both limits, and every one of t
 
 - It's [bank-alm](https://github.com/gavingimmestad/bank-alm)'s engine, written again in JavaScript. Four plans go through both, and they agree to the cent.
 - Every bond on the yield curve has to come out at exactly its price.
-- The same code goes through [Silicon Valley Bank's accounts](https://gavingimmestad.github.io/work/svb/), and the Python version has to agree there too.
 - The shocks are Basel's sizes for the dollar since January 2026. What the page says about plans is tested.
 
 ```bash

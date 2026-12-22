@@ -92,7 +92,7 @@ node tools/market.mjs                  # runs every experiment again and rewrite
 | `steps.js` | one trade, a step at a time |
 | `experiments.js`, `results.js` | the experiments, and the answers the page draws |
 | `bench.js` | the speed test, and the sorted list it's compared with |
-| `slow.js` | a slow, obvious book that the tests and the [proof page](https://gavingimmestad.github.io/work/proof/) check this one against |
+| `slow.js` | a slow, obvious book that the tests check this one against |
 | `app.js`, `lab.js` | the page: the live market, and the sections under it |
 
 It leaves out opening auctions, hidden orders, fees, risk checks and networks.

@@ -5,7 +5,6 @@ import { test } from 'node:test';
 
 import { ASKED, balances, BANK, capital, COMPANY, cushion, payment, price, rules, simulate, year } from '../covenant/engine.js';
 import { normalCdf } from '../recalc/formula.js';
-import validation from '../work/validation/results.js';
 
 const page = readFileSync(new URL('../covenant/index.html', import.meta.url), 'utf8').replace(/<[^>]+>/g, '');
 const near = (a, b, within, what) => assert.ok(Math.abs(a - b) <= within, `${what}: ${a} is not ${b}`);
@@ -16,7 +15,8 @@ test('the last payment clears the loan', () => {
 });
 
 test("capital matches the examples in Basel's own table", () => {
-  for (const { pd, basel } of validation.published) near(100 * 12.5 * capital(pd, 0.45), basel, 0.005, `default chance ${pd}`);
+  const table = [[0.001, 29.65], [0.0025, 49.47], [0.005, 69.61], [0.01, 92.32], [0.1, 193.09], [0.2, 238.23]]; // chance of default, risk weight in %
+  for (const [pd, weight] of table) near(100 * 12.5 * capital(pd, 0.45), weight, 0.005, `default chance ${pd}`);
 });
 
 test('the simulation agrees with the answer you can work out for one year', () => {

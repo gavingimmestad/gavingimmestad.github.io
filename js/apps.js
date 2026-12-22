@@ -1,4 +1,4 @@
-// The programs at the top of the page, and on the tour. Each preview runs on the program's own engine,
+// The programs at the top of the page. Each preview runs on the program's own engine,
 // loads only when its section is near, and stops when it's off screen.
 
 async function matchbook(canvas) {
@@ -107,14 +107,14 @@ function begin(canvas, words) {
 }
 
 /** Bars from a zero line that glide from one view to the next. A bar past its limit, drawn as dashes, turns pink. */
-function bars(canvas, still, { views, limits, from, to, hold = 3.5 }) {
+function bars(canvas, still, { views, limits, from, to }) {
   let turn = 0;
   let since = 0;
   let before = views[0].values.map(() => 0);
   let settled = false;
   return (dt) => {
     since += dt;
-    if (!still && since > hold) { before = views[turn].values; turn = (turn + 1) % views.length; since = 0; settled = false; }
+    if (!still && since > 3.5) { before = views[turn].values; turn = (turn + 1) % views.length; since = 0; settled = false; }
     if (settled && !still) return;
     const moved = still ? 1 : 1 - (1 - Math.min(1, since / 0.9)) ** 3;
     settled = moved === 1;
@@ -142,16 +142,6 @@ async function tenor(canvas, still) {
   const views = [['Six shocks to interest rates, and the limit', START], ['Swap $160m for ten years', swapped], ['Then borrow for ten years too', { ...swapped, borrow: 10 }]]
     .map(([words, plan]) => ({ words, values: Object.values(judge(after(plan)).value) }));
   return bars(canvas, still, { views, limits: views[0].values.map(() => -LIMITS.value), from: -0.5, to: 0.5 });
-}
-
-async function svb(canvas, still) {
-  const { EQUITY, QUARTERS } = await import('../work/svb/filed.js');
-  const lost = QUARTERS.map((q) => (q.held - q.heldWorth) / 1000);
-  const views = lost.map((_, now) => ({
-    words: `${new Date(QUARTERS[now].end).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })}: $${lost[now].toFixed(1)}bn lost, $${(EQUITY[now] / 1000).toFixed(1)}bn of equity`,
-    values: lost.map((v, i) => (i <= now ? v : 0)),
-  }));
-  return bars(canvas, still, { views: still ? [views[3]] : views, limits: EQUITY.map((e) => e / 1000), from: 0, to: 18, hold: 1.8 });
 }
 
 async function covenant(canvas, still) {
@@ -275,7 +265,7 @@ async function lookout(root, still) {
   };
 }
 
-const PREVIEWS = { matchbook, contagion, tenor, covenant, ballast, recalc, joinery, lookout, svb };
+const PREVIEWS = { matchbook, contagion, tenor, covenant, ballast, recalc, joinery, lookout };
 
 export function startApps(section) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

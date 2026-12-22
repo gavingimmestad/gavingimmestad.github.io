@@ -41,12 +41,3 @@ test('the numbers on the program cards are the ones the programs give', () => {
   assert.match(joinery, /in 48 places[^]*They caught 44/);
   assert.ok(read('index.html').includes(`or ${/None of the three<\/th><td>[\d,]+<\/td><td>([\d.]+ ms)/.exec(joinery)[1]} with every shortcut switched off`));
 });
-
-test('the tour gives the same numbers', () => {
-  const [tour, note] = ['work/tour/index.html', 'work/momentum/index.html'].map((path) => read(path).replace(/<[^>]+>/g, ''));
-  const said = [...read('index.html').matchAll(/<dt>([^<]+)<\/dt>/g)].map(([, number]) => number);
-  for (const [stop, number] of [['17 million', '17 million'], ['57%', '57%'], ['41%', '41%'], ['9 plans in 2,013', '9 of 2,013'], ['18%', '18% to 9%'], ['it\'s 9%', '18% to 9%'], ['1,189 of 1,200', '1,189 of 1,200']]) {
-    assert.ok(tour.includes(stop) && said.includes(number), stop);
-  }
-  for (const money of ['$67,000', '$5,900']) assert.ok(tour.includes(money) && note.includes(money), money);
-});

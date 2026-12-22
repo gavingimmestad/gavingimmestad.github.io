@@ -5,7 +5,6 @@ import { test } from 'node:test';
 
 import { after, CURVE, judge, PAR, plans, POSITIONS, START, TENORS, TIER1 } from '../tenor/bank.js';
 import { discount, equityChanges, income, incomeChange } from '../tenor/engine.js';
-import * as svb from '../work/svb/filed.js';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const python = JSON.parse(read('test/tenor.json'));
@@ -42,9 +41,4 @@ test('few plans keep both limits, and those are all long', () => {
   assert.deepEqual([all.length, good.length], [2013, 9]);
   assert.ok(good.every((plan) => plan.borrow === 10 && plan.length === 10));
   assert.ok(!judge(after(START)).ok.value && judge(after(START)).ok.income);
-});
-
-test("Silicon Valley Bank's sums match bank-alm's", () => {
-  python.svb.pool.forEach((worth, i) => near(svb.replay()[i], worth / svb.QUARTERS[0].held - 1, svb.QUARTERS[i].end));
-  near(svb.shock(3), python.svb.shock, 'two points on every rate');
 });

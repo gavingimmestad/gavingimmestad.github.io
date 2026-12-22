@@ -1,6 +1,6 @@
 # gavingimmestad.github.io
 
-The source of a personal site: eight programs to use right in the browser, from a stock exchange to a bank's books, pages for employers that link every claim to its proof, bank stress tests and option pricing drawn from real tool output, a live deep zoom into the Mandelbrot set on your GPU, and a terminal fractal explorer.
+The source of a personal site: eight programs to use right in the browser, from a stock exchange to a bank's books, bank stress tests and option pricing drawn from real tool output, a live deep zoom into the Mandelbrot set on your GPU, and a terminal fractal explorer.
 
 **Live: https://gavingimmestad.github.io/**
 
@@ -26,17 +26,6 @@ Each has its own page, its own tests and no dependencies, and its preview on the
 - **recalc** is a spreadsheet: a parser, 54 functions and a dependency graph that recalculates only what an edit can reach. Pick a cell and it shows its working, piece by piece. `test/excel.json` holds 1,200 formulas, most of them random, with Microsoft Excel's answers. It agrees on 1,189; the rest are `RATE` calls Excel gives up on and numbers typed with more than 15 digits.
 - **joinery** is a SQL database with a year of a made-up bank's books in it, and somebody in there is laundering money. Six queries find them, and every answer shows the steps it took. It got 400,000 random queries the way SQLite does, and turned up a bug in SQLite on the way.
 - **lookout** is three checks for before you click, post or paste: where a link really goes, what a photo says about you (with a clean copy to save), and which passwords are in a text. The page's own rules forbid it to connect to anything. It goes by the same rules as [opsec](https://github.com/gavingimmestad/opsec), a command-line tool in Python, and the tests compare 94 answers, down to the last byte of each cleaned photo.
-
-## For employers
-
-[The page for employers](https://gavingimmestad.github.io/work/) sorts all of this by job, and each line links to its proof. It prints on one sheet with a QR code. Behind it:
-
-- **[A case study](https://gavingimmestad.github.io/work/svb/)** that runs an interest rate test on Silicon Valley Bank's accounts from 14 months before it failed. The model is compared with what the bank reported, quarter by quarter.
-- **[A validation report](https://gavingimmestad.github.io/work/validation/)** on my own credit model, under the headings of the 2026 US guidance on model risk. It solves the model a second way without simulating, sets it against forty years of bank losses, and lists five findings.
-- **[A research note](https://gavingimmestad.github.io/work/momentum/)** on whether momentum's record is luck, in two pages.
-- **[A proof page](https://gavingimmestad.github.io/work/proof/)** that runs nine of the checks in your browser, with a slider that puts a mistake in to see which ones notice.
-- **[A one-minute tour](https://gavingimmestad.github.io/work/tour/)** made for a phone.
-- **[A workbook](work/models.xlsx)** with the bank, the loan and the loan book again in live Excel formulas, and a sheet that compares them with the code.
 
 ## What else is on the page
 
@@ -92,7 +81,7 @@ npm test                      # node --test
 
 `tools/excel.ps1` asks a local copy of Excel every formula in `test/excel.json` again and rewrites its answers: `powershell -ExecutionPolicy Bypass -File tools/excel.ps1`.
 
-`tools/tenor_check.py` rewrites `test/tenor.json`, bank-alm's own answers for tenor and for the Silicon Valley Bank study, and `tools/validation.py` runs the validation report's tests again, which takes about four minutes. `tools/workbook.py` builds the workbook and has a local copy of Excel work it out. Each one's first lines say what it needs.
+`tools/tenor_check.py` rewrites `test/tenor.json`, bank-alm's own answers for tenor; its first lines say what it needs.
 
 `tools/lookout_rules.py` copies opsec's rules into `lookout/rules.js` and its answers into `test/lookout.json`: `pip install -e ../opsec pillow`, then `python tools/lookout_rules.py`.
 
@@ -104,7 +93,6 @@ npm test                      # node --test
 |---|---|
 | `index.html`, `site.css` | the front page |
 | `matchbook/`, `contagion/`, `tenor/`, `covenant/`, `ballast/`, `recalc/`, `joinery/`, `lookout/` | the programs, each with a README that says what every file does |
-| `work/` | the pages for employers, with the handout and the reports as PDFs |
 | `apps.css`, `js/apps.js` | the programs' shared look, and their live previews on the front page |
 | `og/` | the pictures links to the site show when shared |
 | `js/math.js` | palettes, reference orbits, the jumps along them, dive targets: pure and tested |
