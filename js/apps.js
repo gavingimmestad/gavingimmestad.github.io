@@ -237,35 +237,7 @@ async function joinery(root, still) {
   };
 }
 
-const PASTED = ['https://www.paypal.com.secure-login.ru/signin', 'https://www.xn--80ak6aa92e.com/', 'https://google.com@203.0.113.9/invoice.exe', 'https://www.nytimes.com/section/business'];
-
-async function lookout(root, still) {
-  const [{ look }, { show }] = await Promise.all([import('../lookout/link.js'), import('../lookout/view.js')]);
-  const [text, finds] = [document.createElement('pre'), document.createElement('div')];
-  finds.className = 'finds';
-  root.append(text, finds);
-  let [at, typed, wait] = [0, 0, 0];
-  const type = () => {
-    text.textContent = PASTED[at].slice(0, typed);
-    if (typed < PASTED[at].length) return;
-    show(finds, look(PASTED[at]).slice(0, 3));
-    wait = 3.6;
-  };
-  if (still) { typed = Infinity; type(); }
-  return (dt) => {
-    if (still) return;
-    if (wait > 0) {
-      wait -= dt;
-      if (wait <= 0) { at = (at + 1) % PASTED.length; typed = 0; finds.replaceChildren(); }
-      return;
-    }
-    const before = Math.floor(typed);
-    typed += dt * 40; // letters a second
-    if (Math.floor(typed) > before) type();
-  };
-}
-
-const PREVIEWS = { matchbook, contagion, tenor, covenant, ballast, recalc, joinery, lookout };
+const PREVIEWS = { matchbook, contagion, tenor, covenant, ballast, recalc, joinery };
 
 export function startApps(section) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

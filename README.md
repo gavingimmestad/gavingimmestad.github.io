@@ -1,6 +1,6 @@
 # gavingimmestad.github.io
 
-The source of a personal site: eight programs to use right in the browser, from a stock exchange to a bank's books, bank stress tests and option pricing drawn from real tool output, a live deep zoom into the Mandelbrot set on your GPU, and a terminal fractal explorer.
+The source of a personal site: seven programs to use right in the browser, from a stock exchange to a bank's books, bank stress tests and option pricing drawn from real tool output, a live deep zoom into the Mandelbrot set on your GPU, and a terminal fractal explorer.
 
 **Live: https://gavingimmestad.github.io/**
 
@@ -14,9 +14,9 @@ Each has its own page, its own tests and no dependencies, and its preview on the
 |---|---|---|---|
 | [![A heat map of orders waiting on a simulated stock exchange](matchbook/still.webp)](https://gavingimmestad.github.io/matchbook/) | [![Forty banks joined by their loans](contagion/still.webp)](https://gavingimmestad.github.io/contagion/) | [![Six shocks to a bank, and the limit](tenor/still.webp)](https://gavingimmestad.github.io/tenor/) | [![Three hundred runs of a loan, with the ones that failed in pink](covenant/still.webp)](https://gavingimmestad.github.io/covenant/) |
 
-| [ballast](ballast/) | [recalc](recalc/) | [joinery](joinery/) | [lookout](lookout/) |
-|---|---|---|---|
-| [![A grid of what a portfolio held, year by year](ballast/still.webp)](https://gavingimmestad.github.io/ballast/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) | [![A query that adds up what each shop took, with its answer below](joinery/still.webp)](https://gavingimmestad.github.io/joinery/) | [![A link that says paypal.com, and where it really goes](lookout/still.webp)](https://gavingimmestad.github.io/lookout/) |
+| [ballast](ballast/) | [recalc](recalc/) | [joinery](joinery/) |
+|---|---|---|
+| [![A grid of what a portfolio held, year by year](ballast/still.webp)](https://gavingimmestad.github.io/ballast/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) | [![A query that adds up what each shop took, with its answer below](joinery/still.webp)](https://gavingimmestad.github.io/joinery/) |
 
 - **matchbook** is a stock exchange's matching engine: a price-time priority order book in typed arrays, with noise traders, informed traders and a market maker to trade against. Under the live market, its page follows one trade step by step, and has three experiments on what trading really costs. It gets through 17 million orders a second in a browser on a laptop, and a button times it on yours. The tests send 30,000 random orders to it and to a slow, obvious book, and every trade has to match.
 - **contagion** is forty made-up banks that lend to each other. Knock one over and it works out who can still pay whom (Eisenberg and Noe's clearing model, with failure costs and fire sales), round by round, and what sank each one. Then it tries eight ways to stop it on a hundred banking systems. The tests solve 30 systems a second way and compare every payment.
@@ -25,7 +25,6 @@ Each has its own page, its own tests and no dependencies, and its preview on the
 - **ballast** splits money across 30 US industries in seven ways, from an even split to risk parity, hierarchical risk parity, Markowitz's maximum Sharpe and momentum, and runs each through eighty years of real returns. Then it asks whether the winner was lucky: by shuffling history a thousand times, by counting every version tried (White's reality check), and by looking at what happened after the idea was published. The tests compare every method with scipy.
 - **recalc** is a spreadsheet: a parser, 54 functions and a dependency graph that recalculates only what an edit can reach. Pick a cell and it shows its working, piece by piece. `test/excel.json` holds 1,200 formulas, most of them random, with Microsoft Excel's answers. It agrees on 1,189; the rest are `RATE` calls Excel gives up on and numbers typed with more than 15 digits.
 - **joinery** is a SQL database with a year of a made-up bank's books in it, and somebody in there is laundering money. Six queries find them, and every answer shows the steps it took. It got 400,000 random queries the way SQLite does, and turned up a bug in SQLite on the way.
-- **lookout** is three checks for before you click, post or paste: where a link really goes, what a photo says about you (with a clean copy to save), and which passwords are in a text. The page's own rules forbid it to connect to anything. It goes by the same rules as [opsec](https://github.com/gavingimmestad/opsec), a command-line tool in Python, and the tests compare 94 answers, down to the last byte of each cleaned photo.
 
 ## What else is on the page
 
@@ -83,8 +82,6 @@ npm test                      # node --test
 
 `tools/tenor_check.py` rewrites `test/tenor.json`, bank-alm's own answers for tenor; its first lines say what it needs.
 
-`tools/lookout_rules.py` copies opsec's rules into `lookout/rules.js` and its answers into `test/lookout.json`: `pip install -e ../opsec pillow`, then `python tools/lookout_rules.py`.
-
 `tools/finance.py` rewrites `finance.json` from local copies of the two banking tools: `pip install -e ../bank-alm -e ../credit-risk`, then `python tools/finance.py`.
 
 ## Layout
@@ -92,7 +89,7 @@ npm test                      # node --test
 | Path | |
 |---|---|
 | `index.html`, `site.css` | the front page |
-| `matchbook/`, `contagion/`, `tenor/`, `covenant/`, `ballast/`, `recalc/`, `joinery/`, `lookout/` | the programs, each with a README that says what every file does |
+| `matchbook/`, `contagion/`, `tenor/`, `covenant/`, `ballast/`, `recalc/`, `joinery/` | the programs, each with a README that says what every file does |
 | `apps.css`, `js/apps.js` | the programs' shared look, and their live previews on the front page |
 | `og/` | the pictures links to the site show when shared |
 | `js/math.js` | palettes, reference orbits, the jumps along them, dive targets: pure and tested |
