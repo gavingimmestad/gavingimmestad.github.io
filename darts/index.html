@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>darts · find pi by chance</title>
+    <meta name="description" content="Throw darts at a square and pi comes out. Then watch six smarter ways do it with a hundred or a thousand times less work." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta property="og:title" content="darts" />
+    <meta property="og:description" content="Throw darts at a square and pi comes out. Six smarter ways need far fewer." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/darts.jpg" />
+    <meta property="og:image:alt" content="A square of random dots, blue inside a quarter circle and pink outside" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../strike/">strike</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../sieve/">sieve</a>
+        <a href="../chain/">chain</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../payoff/">payoff</a>
+        <a href="../joinery/">joinery</a>
+        <a href="./" aria-current="page">darts</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Chance · statistics · zero dependencies</p>
+        <h1>darts</h1>
+        <p class="lede">Throw darts at a square without aiming, count how many land inside a quarter circle, and you've found π. It's a terrible way to get it, and the same idea prices options and works out what a bank could lose. So it's worth knowing how to do it well.</p>
+        <nav class="toc" aria-label="On this page"><a href="#seven">Seven ways</a><a href="#sure">How sure is it?</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The board">
+        <p class="net-story" id="story" aria-live="off"></p>
+        <div class="board">
+          <canvas id="board" role="img" aria-label="The darts so far: blue inside the quarter circle, pink outside"></canvas>
+          <figure class="chart" id="running">
+          <figcaption>The answer so far<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>the answer</li><li><span class="key" style="--c: #9b7bff"></span>where π should be, 95% of the time</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The estimate of pi after each number of darts, between the lines it should be inside 95% of the time. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        </div>
+        <div class="app-bar">
+          <button type="button" class="chip" id="go" aria-pressed="true">Keep throwing</button>
+          <button type="button" class="chip" id="one">Throw one</button>
+          <button type="button" class="chip" id="many">Throw 10,000</button>
+          <span class="gap"></span>
+          <button type="button" class="chip" id="clear">Start over</button>
+        </div>
+      </section>
+      <p class="app-note">Every dart is a pair of random numbers from your own browser, so nobody else gets this exact answer.</p>
+
+      <h2 id="seven">Seven ways</h2>
+      <div class="fin">
+        <div class="fin-head"><p>All seven look at the same quarter circle and use the same number of points. Some just use them better. Pick one to compare it with the darts.</p></div>
+        <div class="fin-controls" id="ways" role="group" aria-label="Which way"></div>
+        <figure class="chart" id="errors">
+          <figcaption>How far off it usually is, by how many points it uses<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>this one</li><li><span class="key" style="--c: #9b7bff"></span>darts</li><li><span class="key" style="--c: #4a5063"></span>the others</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The typical error of all seven ways at five numbers of points. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="fin-head"><p id="way-about" aria-live="polite"></p></div>
+        <details class="fin-table" id="errors-table">
+          <summary>Show the numbers</summary>
+          <table><thead><tr><th>Usually off by</th><th>64 points</th><th>256</th><th>1,024</th><th>4,096</th><th>16,384</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="sure">How sure is it?</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Each way also says how sure it is: a range that should have π in it 95 times in 100. That's a claim, so it can be tested. Run each one a thousand times and count.</p></div>
+        <div class="fin-controls"><button type="button" class="chip" id="count">Count again</button></div>
+        <div class="fin-table" id="coverage">
+          <table><thead><tr><th>Its range had π in it</th><th>100 points</th><th>1,000 points</th></tr></thead><tbody></tbody></table>
+        </div>
+        <div class="fin-head"><p>Luck moves each of these by a point or so. Two fall short for a real reason. <strong>Slices</strong> judges each slice from only two points, and nearly all of its error is in the last few slices, where the curve drops straight down. <strong>With a helper</strong> learns its correction from the same points it corrects, so with only 100 of them it thinks it's surer than it is.</p></div>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>Why darts find π</h3><p>A quarter circle with a radius of 1 covers π/4 of the square around it. So the share of darts that land inside is π/4, near enough, and four times that is π.</p></li>
+        <li><h3>Why it takes so many</h3><p>The error shrinks with the square root of the number of darts. One more correct digit takes a hundred times as many. Five of the seven ways follow that rule, and they only start from a better place.</p></li>
+        <li><h3>Breaking the rule</h3><p>Slices and evenly spread points do better because they don't leave gaps. It works this well because there's only one direction to spread along. With hundreds, as in most real problems, much of the gain goes.</p></li>
+        <li><h3>Where this is used</h3><p>The same method values options, sizes a bank's worst year and runs the lives in <a href="../covenant/">covenant</a> and <a href="../strike/">strike</a>. There, a hundred times less work is the difference between seconds and minutes.</p></li>
+        <li><h3>Is it right?</h3><p>It's the browser version of <a href="https://github.com/gavingimmestad/monte-carlo-sim">monte-carlo-sim</a>, which is in Python. The tests give both the very same random numbers, and all 28 answers have to match to 12 decimal places.</p></li>
+        <li><h3>Checked against theory</h3><p>The tests also measure how fast each error shrinks. Five have to follow the square root, evenly spread points have to go twice as fast, and slices three times.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/darts">The source</a> is engine.js for the seven ways and app.js for this page.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

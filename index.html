@@ -76,8 +76,8 @@
       <section class="section" id="programs" aria-labelledby="programs-title">
         <div class="section-head">
           <p class="eyebrow">Running right now</p>
-          <h2 id="programs-title">Eight programs you can use here</h2>
-          <p class="lede">A stock exchange, a banking crisis, a bank to run, a loan to decide, eighty years of investing, a spreadsheet, a crime in a bank's books and a lookout for bad links, each live below on its own engine. Open one to take over. There's nothing to install, and nothing you do leaves your browser.</p>
+          <h2 id="programs-title">Thirteen programs you can use here</h2>
+          <p class="lede">A stock exchange, a stock screener, a map of who supplies whom, a bank to run, loans to decide or pay off, a spreadsheet, a crime in a bank's books and more, each live below on its own engine. Open one to take over. There's nothing to install, and nothing you do leaves your browser.</p>
         </div>
         <ul class="cards programs">
           <li class="card">
@@ -93,6 +93,30 @@
             <a class="card-link" href="matchbook/">Open the market <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
+            <div class="live" aria-hidden="true"><noscript><img src="sieve/still.webp" alt="" /></noscript><canvas data-live="sieve"></canvas></div>
+            <h3>sieve</h3>
+            <p>A stock screener built on what companies file with the government. Set your own rules, see who passes, and get a warning about the ones that are running out of cash or printing shares. Then type in a price and see how much growth it's counting on.</p>
+            <dl class="facts">
+              <div><dt>2,259</dt><dd>US companies, with up to five years of filings each</dd></div>
+              <div><dt>96</dt><dd>are left after the rules for a good business</dd></div>
+              <div><dt>80 of 80</dt><dd>match the same sums done in Python</dd></div>
+            </dl>
+            <p class="stack">JavaScript · stocks · filings</p>
+            <a class="card-link" href="sieve/">Sort the companies <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="live" aria-hidden="true"><noscript><img src="chain/still.webp" alt="" /></noscript><canvas data-live="chain"></canvas></div>
+            <h3>chain</h3>
+            <p>Pick a company and see who supplies it, who it sells to and what it runs on. Every link is something a company wrote in its own yearly report, and you can open the report and check. Then ask who'd be hit if it stopped.</p>
+            <dl class="facts">
+              <div><dt>1,080</dt><dd>links, each with the words it rests on</dd></div>
+              <div><dt>42</dt><dd>companies name Walmart as a customer</dd></div>
+              <div><dt>143</dt><dd>say they use Amazon's cloud</dd></div>
+            </dl>
+            <p class="stack">JavaScript · stocks · supply chains</p>
+            <a class="card-link" href="chain/">Follow the supplies <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
             <div class="live" aria-hidden="true"><noscript><img src="contagion/still.webp" alt="" /></noscript><canvas data-live="contagion"></canvas></div>
             <h3>contagion</h3>
             <p>Forty made-up banks that lend to each other. Knock one over and watch who goes with it, and what sank each one. Then try eight ways to stop it, on a hundred banking systems at once. Built on Eisenberg and Noe's model of who can still pay whom.</p>
@@ -103,6 +127,18 @@
             </dl>
             <p class="stack">JavaScript · banking · networks</p>
             <a class="card-link" href="contagion/">Knock over a bank <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="live" aria-hidden="true"><noscript><img src="strike/still.webp" alt="" /></noscript><canvas data-live="strike"></canvas></div>
+            <h3>strike</h3>
+            <p>What the right to buy a stock is worth, and what happens if you sell one. Hedge it never, weekly or daily and watch 2,000 lives of the same bet. Hedging doesn't earn you more. It makes the answer less of a surprise.</p>
+            <dl class="facts">
+              <div><dt>200 of 200</dt><dd>options priced the same as my Python library</dd></div>
+              <div><dt>$9.50 to $0.45</dt><dd>how far a seller usually ends up from even, never hedging or hedging daily</dd></div>
+              <div><dt>$1.41</dt><dd>kept on average when the stock moves 15% and the price assumed 20%</dd></div>
+            </dl>
+            <p class="stack">JavaScript · options · hedging</p>
+            <a class="card-link" href="strike/">Price an option <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
             <div class="live" aria-hidden="true"><noscript><img src="tenor/still.webp" alt="" /></noscript><canvas data-live="tenor"></canvas></div>
@@ -127,6 +163,18 @@
             </dl>
             <p class="stack">JavaScript · lending · simulation</p>
             <a class="card-link" href="covenant/">Decide the loan <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="live" aria-hidden="true"><noscript><img src="payoff/still.webp" alt="" /></noscript><canvas data-live="payoff"></canvas></div>
+            <h3>payoff</h3>
+            <p>Type in a mortgage, a car loan or a degree, and see what it really costs, when it's gone and what a little extra would save. It adds the tax and insurance on a house, and hands you every payment as a spreadsheet.</p>
+            <dl class="facts">
+              <div><dt>$108,096</dt><dd>saved on a $350,000 mortgage by paying $200 a month extra</dd></div>
+              <div><dt>6 years</dt><dd>sooner, and two months, for the same $200</dd></div>
+              <div><dt>13, not 12</dt><dd>payments a year if you pay half every two weeks</dd></div>
+            </dl>
+            <p class="stack">JavaScript · loans · mortgages</p>
+            <a class="card-link" href="payoff/">Type in a loan <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
             <div class="live" aria-hidden="true"><noscript><img src="ballast/still.webp" alt="" /></noscript><canvas data-live="ballast"></canvas></div>
@@ -163,6 +211,18 @@
             </dl>
             <p class="stack">JavaScript · databases · SQL</p>
             <a class="card-link" href="joinery/">Catch the launderer <span aria-hidden="true">→</span></a>
+          </li>
+          <li class="card">
+            <div class="live" aria-hidden="true"><noscript><img src="darts/still.webp" alt="" /></noscript><canvas data-live="darts"></canvas></div>
+            <h3>darts</h3>
+            <p>Throw darts at a square without aiming, count how many land in a quarter circle, and you've found π. It's a terrible way to do it, and the same idea prices options. So here are six better ways, and a test of how sure each one really is.</p>
+            <dl class="facts">
+              <div><dt>100 times</dt><dd>as many darts, for one more correct digit</dd></div>
+              <div><dt>28 of 28</dt><dd>answers match the Python version, given the same random numbers</dd></div>
+              <div><dt>7</dt><dd>ways to do it, raced on the same number of points</dd></div>
+            </dl>
+            <p class="stack">JavaScript · chance · statistics</p>
+            <a class="card-link" href="darts/">Throw some darts <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
             <div class="live link" data-live="lookout" aria-hidden="true"><noscript><img src="lookout/still.webp" alt="" /></noscript></div>
@@ -436,12 +496,19 @@
             <div class="card-top"><h3>options-pricer</h3><span class="tag">private</span></div>
             <p>Option pricing from Black-Scholes up: Greeks, implied volatility, binomial trees for American options, Crank-Nicolson, Longstaff-Schwartz, Heston, Merton jumps and barriers. Every model is checked against an independent method.</p>
             <p class="stack">Python · NumPy · quant</p>
+            <a class="card-link" href="strike/">Part of it, in your browser <span aria-hidden="true">→</span></a>
           </li>
           <li class="card wide-2 wide-3">
             <div class="card-top"><h3>redscan</h3><span class="tag public">public</span></div>
             <p>A port scanner and pinger for the terminal that audits what it finds. 88 rules, each with a fix and its MITRE ATT&amp;CK and CWE ids. It asks over 20 databases and services whether they want a login, checks TLS and SSH, finds git repos and <code>.env</code> files in web roots, and ends every audit with the attack path its findings open across the ATT&amp;CK tactics and a plan of what to fix first. It grades TLS from A to F. Reports in HTML, SARIF and JUnit gate CI pipelines. Plus a live radar dashboard, and a mushroom cloud when a host goes offline.</p>
             <p class="stack">Python · security · networking · 1,332 tests</p>
             <div><a class="card-link" href="https://github.com/gavingimmestad/redscan">Source <span aria-hidden="true">→</span></a><a class="card-alt" href="redscan-report.html" title="A real scan of its demo lab: stand-in services on 127.0.0.1">Sample report from its demo lab <span aria-hidden="true">→</span></a></div>
+          </li>
+          <li class="card">
+            <div class="card-top"><h3>opsec</h3><span class="tag public">public</span></div>
+            <p>Finds what you're about to give away. It checks a folder, a photo or a repo for passwords, names and places, cleans files before you share them, seals the ones you keep, and looks over your computer, your domain and your accounts for the usual ways in.</p>
+            <p class="stack">Python · security · privacy · no dependencies</p>
+            <a class="card-link" href="https://github.com/gavingimmestad/opsec">Source <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
             <div class="card-top"><h3>backtest-lab</h3><span class="tag">private</span></div>
@@ -452,10 +519,11 @@
             <div class="card-top"><h3>loan-calculator</h3><span class="tag">private</span></div>
             <p>Mortgage and loan payoff in the browser: payment, total interest, payoff date, extra and biweekly payments, property tax, insurance and PMI that drops off on schedule, charts and a CSV schedule.</p>
             <p class="stack">JavaScript · static site · no dependencies</p>
+            <a class="card-link" href="payoff/">Use it here <span aria-hidden="true">→</span></a>
           </li>
           <li class="card">
             <div class="card-top"><h3>monte-carlo-sim</h3><span class="tag public">public</span></div>
-            <p>Estimating π five ways by random sampling, each with a confidence interval, then measuring how fast each one converges and how often its intervals really contain π.</p>
+            <p>Estimating π seven ways by random sampling, each with a confidence interval, then measuring how fast each one converges and how often its intervals really contain π.</p>
             <p class="stack">Python · statistics</p>
             <a class="card-link" href="https://github.com/gavingimmestad/monte-carlo-sim">Source <span aria-hidden="true">→</span></a>
           </li>
@@ -475,7 +543,7 @@
         </div>
         <div class="about-body">
           <p>I like the places where maths turns into pictures and money turns into maths. Most of what's here is one or the other: a fractal explorer that lives in a terminal, pricing models, backtests and calculators, and a port scanner far prettier than it needs to be.</p>
-          <p>I build things from scratch, usually without dependencies, and I test them against something independent: published tables, closed forms, or a slower method that's obviously right. The deep zoom at the top of this page is tested the same way: its GPU maths is checked in float32 against plain iteration.</p>
+          <p>I build things from scratch, usually without dependencies, and I test them against something independent: published tables, closed forms, or a slower method that's obviously right. The deep zoom at the top of this page is tested the same way: its GPU maths is checked in float32 against plain iteration. The mistakes worth telling are in <a href="notes/">the notes</a>.</p>
         </div>
       </section>
     </main>

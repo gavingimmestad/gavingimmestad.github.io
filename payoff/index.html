@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>payoff · what a loan really costs</title>
+    <meta name="description" content="Your payment, the true cost of the loan and what paying extra is worth. For mortgages, car loans and student loans, with a full schedule to download." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta property="og:title" content="payoff" />
+    <meta property="og:description" content="What a loan really costs, and what paying a bit extra is worth." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/payoff.jpg" />
+    <meta property="og:image:alt" content="A loan's balance falling over the years, with and without extra payments" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../strike/">strike</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../sieve/">sieve</a>
+        <a href="../chain/">chain</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="./" aria-current="page">payoff</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../darts/">darts</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Loans · mortgages · zero dependencies</p>
+        <h1>payoff</h1>
+        <p class="lede">Type in a loan and see what it really costs, when it's gone, and what paying a little extra would do. It works for a house, a car or a degree, and nothing you type leaves your browser.</p>
+        <nav class="toc" aria-label="On this page"><a href="#extra">What extra is worth</a><a href="#home">The rest of a house</a><a href="#years">Year by year</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The loan">
+        <p class="net-story" id="story" aria-live="polite"></p>
+        <div class="tiles">
+          <div class="tile"><p class="label">Every month</p><p class="value" id="payment"></p><p class="note" id="payment-note"></p></div>
+          <div class="tile"><p class="label">Interest, all together</p><p class="value" id="interest"></p><p class="note" id="interest-note"></p></div>
+          <div class="tile"><p class="label">Paid off</p><p class="value" id="done"></p><p class="note" id="done-note"></p></div>
+          <div class="tile"><p class="label">Paying extra saves</p><p class="value" id="saved"></p><p class="note" id="saved-note"></p></div>
+        </div>
+        <div class="fields">
+          <label>Loan<span class="with">$<input id="amount" type="number" inputmode="decimal" value="350000" min="1" step="1000" /></span></label>
+          <label>Interest a year<span class="with"><input id="rate" type="number" inputmode="decimal" value="6.5" min="0" max="99" step="0.125" />%</span></label>
+          <label>Years<span class="with"><input id="years-in" type="number" inputmode="decimal" value="30" min="1" max="50" step="1" /></span></label>
+          <label>Extra every month<span class="with">$<input id="more" type="number" inputmode="decimal" value="200" min="0" step="25" /></span></label>
+          <label>One extra payment<span class="with">$<input id="lump" type="number" inputmode="decimal" value="0" min="0" step="1000" /></span></label>
+          <label>After how many years<span class="with"><input id="lump-year" type="number" inputmode="decimal" value="1" min="0" max="50" step="1" /></span></label>
+        </div>
+        <div class="app-bar" role="group" aria-label="Loans to try">
+          <button type="button" class="chip" id="house">A house</button>
+          <button type="button" class="chip" id="car">A car</button>
+          <button type="button" class="chip" id="degree">A degree</button>
+          <span class="gap"></span>
+          <button type="button" class="chip" id="biweekly" aria-pressed="false">Pay half every two weeks</button>
+        </div>
+        <div class="pair">
+        <figure class="chart" id="balance">
+          <figcaption>What you still owe<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>with the extra</li><li><span class="key" style="--c: #9b7bff"></span>without</li></ul></figcaption>
+          <svg tabindex="0" aria-label="What is still owed at the end of each year, with and without the extra payments. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        </div>
+      </section>
+      <p class="app-note">Payments are rounded to the cent, as a lender does, so the last one can be a little different. Fees and closing costs aren't in it. An estimate, not advice.</p>
+
+      <h2 id="extra">What extra is worth</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Early in a loan most of each payment is interest, so a dollar paid now stops years of it. The same dollar near the end stops almost none. Here's your loan, paid off a few different ways.</p></div>
+        <div class="fin-table" id="ways">
+          <table><thead><tr><th>If you also pay</th><th>Interest saved</th><th>Done sooner by</th><th>Saved for each extra $1</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <h2 id="home">The rest of a house</h2>
+      <div class="fin">
+        <div class="fin-head"><p>The loan is only part of what a home costs each month. Put in the rest to see the real number.</p></div>
+        <div class="fields">
+          <label>What the home costs<span class="with">$<input id="worth" type="number" inputmode="decimal" value="400000" min="0" step="1000" /></span></label>
+          <label>Property tax a year<span class="with"><input id="tax" type="number" inputmode="decimal" value="1.1" min="0" max="99" step="0.05" />%</span></label>
+          <label>Insurance a year<span class="with">$<input id="insurance" type="number" inputmode="decimal" value="1800" min="0" step="100" /></span></label>
+          <label>HOA dues a month<span class="with">$<input id="dues" type="number" inputmode="decimal" value="0" min="0" step="10" /></span></label>
+          <label>Mortgage insurance a year<span class="with"><input id="pmi" type="number" inputmode="decimal" value="0.5" min="0" max="99" step="0.05" />%</span></label>
+        </div>
+        <div class="fin-head"><p id="home-about" aria-live="polite"></p></div>
+      </div>
+
+      <h2 id="years">Year by year</h2>
+      <div class="fin">
+        <div class="fin-controls"><button type="button" class="chip" id="download">Download every payment (CSV)</button></div>
+        <div class="fin-table" id="by-year">
+          <table><thead><tr><th>Year</th><th>Off the loan</th><th>Interest</th><th>Still owed</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>One payment, two parts</h3><p>Each month you owe interest on what's left. Whatever the payment covers beyond that comes off the loan. The payment never changes, so as the loan shrinks more of it goes to the loan.</p></li>
+        <li><h3>Half every two weeks</h3><p>There are 52 weeks in a year, so half a payment every two weeks is 13 full ones, not 12. That one extra payment a year is the whole trick. You can do it yourself for free.</p></li>
+        <li><h3>Mortgage insurance</h3><p>In the US, a lender has to drop it once the loan is due to reach 78% of the home's value. That date comes from the original schedule, so paying extra doesn't bring it forward. You can ask at 80%, and then it does.</p></li>
+        <li><h3>A bug worth telling</h3><p>This used to end the insurance years too early for anyone paying extra. The sums were fine. I had the law wrong. It's one of the <a href="../notes/#law">notes</a>.</p></li>
+        <li><h3>Is it right?</h3><p>The tests compare payments and payoff dates with <a href="../recalc/">recalc</a>, whose loan formulas give the same answers as Microsoft Excel. Every schedule also has to end at exactly zero and add up to the cent.</p></li>
+        <li><h3>What it leaves out</h3><p>Rates that change, fees, tax breaks, and whether you'd do better putting the extra somewhere else. If the loan costs less than you'd earn, paying it off early isn't the best use of the money.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/payoff">The source</a> is loan.js for the sums, the same file as my loan calculator, and app.js for this page.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

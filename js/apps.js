@@ -265,7 +265,131 @@ async function lookout(root, still) {
   };
 }
 
-const PREVIEWS = { matchbook, contagion, tenor, covenant, ballast, recalc, joinery, lookout };
+/** A line through points already in pixels. */
+function curve(ctx, points, colour) {
+  ctx.strokeStyle = colour;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+  ctx.stroke();
+}
+
+async function strike(canvas, still) {
+  const { payoff, price } = await import('../strike/engine.js');
+  const deal = { kind: 'call', spot: 100, strike: 100, t: 1, vol: 0.25, rate: 0.04 };
+  let time = 0;
+  return (dt) => {
+    time = still ? 6 : (time + dt * 1.6) % 14; // twelve months, then a rest
+    const months = Math.max(0, 12 - time);
+    const { ctx, w, h } = begin(canvas, months > 0.05 ? `The right to buy at $100, with ${Math.ceil(months)} ${Math.ceil(months) === 1 ? 'month' : 'months'} left` : 'Out of time: only what it pays is left');
+    const at = (value) => Array.from({ length: 81 }, (_, i) => { const spot = 60 + i; return [18 + (i / 80) * (w - 36), h - 22 - (value({ ...deal, spot, t: months / 12 }) / 44) * (h - 70)]; });
+    curve(ctx, at((d) => payoff(d, d.spot)), '#9b7bff');
+    if (months > 0.05) curve(ctx, at(price), '#22a9d0');
+  };
+}
+
+async function payoff(canvas, still) {
+  const { comparePlans } = await import('../payoff/loan.js');
+  const { plan, base, interestSaved } = comparePlans({ amount: 350000, ratePct: 6.5, years: 30, extraMonthly: 200 });
+  let time = 0;
+  return (dt) => {
+    time = still ? 30 : (time + dt * 5) % 45; // thirty years, then a rest
+    const now = Math.min(30, time);
+    const { ctx, w, h } = begin(canvas, now < 30 ? `$350,000 at 6.5%: year ${Math.floor(now) + 1}` : `$200 a month extra saves $${Math.round(interestSaved).toLocaleString('en-US')}`);
+    const x = (month) => 18 + (month / 360) * (w - 36);
+    const y = (owed) => h - 18 - (owed / 350000) * (h - 66);
+    ctx.fillStyle = '#4a5063';
+    ctx.fillRect(18, h - 18.5, w - 36, 1);
+    for (const [{ rows }, colour] of [[base, '#9b7bff'], [plan, '#22a9d0']]) curve(ctx, [[x(0), y(350000)], ...rows.filter((_, i) => i + 1 <= now * 12).map((row, i) => [x(i + 1), y(row.balance)])], colour);
+  };
+}
+
+async function darts(canvas, still) {
+  const { Board } = await import('../darts/board.js');
+  const board = new Board(canvas);
+  if (still) board.throw(9000);
+  return (dt) => {
+    if (!still) { if (board.thrown > 30000) board.clear(); board.throw(Math.ceil(dt * (120 + board.thrown * 0.35))); }
+    board.draw();
+  };
+}
+
+// sieve's "Good businesses", one rule at a time, and how many companies are left. test/front.test.mjs works these out again
+const LEFT = [['US companies up to $100 billion, banks left out', 2155], ['Earn 15% on their capital', 346], ['…and keep 8% of sales as cash', 227], ['…and owe under 60% of what they own', 138],
+  ['…and made money five years running', 108], ['…and are worth $300m, with no warnings', 96]];
+
+async function sieve(canvas, still) {
+  const { random } = await import('./random.js');
+  const rand = random(5);
+  const EACH = 8; // companies to a dot
+  const dots = Array.from({ length: Math.round(LEFT[0][1] / EACH) }, () => rand());
+  const order = dots.map((_, i) => i).sort((a, b) => dots[a] - dots[b]); // who goes first
+  let step = still ? LEFT.length - 1 : 0;
+  let wait = 2;
+  return (dt) => {
+    if (!still && (wait -= dt) < 0) { step = (step + 1) % LEFT.length; wait = step === LEFT.length - 1 ? 4 : 1.8; }
+    const { ctx, w, h } = begin(canvas, `${LEFT[step][0]}: ${LEFT[step][1].toLocaleString('en-US')}`);
+    const columns = Math.ceil(Math.sqrt((dots.length * (w - 36)) / (h - 62)));
+    const size = Math.min((w - 36) / columns, (h - 62) / Math.ceil(dots.length / columns));
+    const kept = new Set(order.slice(0, Math.round(LEFT[step][1] / EACH)));
+    dots.forEach((_, i) => {
+      const small = kept.has(i) ? 0.72 : 0.3;
+      ctx.fillStyle = kept.has(i) ? '#22a9d0' : '#3a4055';
+      ctx.fillRect(18 + ((i % columns) + (1 - small) / 2) * size, 44 + (Math.floor(i / columns) + (1 - small) / 2) * size, small * size, small * size);
+    });
+  };
+}
+
+async function chain(canvas, still) {
+  const [{ Chain }, data] = await Promise.all([import('../chain/engine.js'), fetch(new URL('../chain/links.json', import.meta.url)).then((r) => r.json())]);
+  const map = new Chain(data);
+  const weight = (id) => map.company(id).suppliers.length + map.company(id).customers.length;
+  const best = (links) => links.map((l) => l.id).sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : 1)).slice(0, 6);
+  const turns = ['AAPL', 'BA', 'WMT', 'NVDA', 'TSM'].map((id) => { const c = map.company(id); return { id, left: best(c.suppliers), right: best(c.customers), words: `${c.name}: ${c.suppliers.length} suppliers, ${c.customers.length} customers` }; });
+  let turn = 0;
+  let since = 0;
+  return (dt) => {
+    since += dt;
+    if (!still && since > 4.5) { turn = (turn + 1) % turns.length; since = 0; }
+    const grown = still ? 1 : 1 - (1 - Math.min(1, since / 0.9)) ** 3;
+    const { id, left, right, words } = turns[turn];
+    const { ctx, w, h } = begin(canvas, words);
+    ctx.font = '600 12px ui-monospace, Consolas, monospace';
+    ctx.textBaseline = 'middle';
+    const middle = 44 + (h - 60) / 2;
+    for (const [ids, x, colour, align] of [[left, 78, '#9b7bff', 'right'], [right, w - 78, '#22a9d0', 'left']]) {
+      ids.forEach((name, i) => {
+        const y = 44 + ((i + 0.5) / ids.length) * (h - 60);
+        const end = w / 2 + Math.sign(x - w / 2) * 34;
+        ctx.globalAlpha = grown * 0.7;
+        ctx.strokeStyle = colour;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.bezierCurveTo((x + end) / 2, y, (x + end) / 2, middle, end, middle);
+        ctx.stroke();
+        ctx.globalAlpha = grown;
+        ctx.fillStyle = '#d5d9e6';
+        ctx.textAlign = align;
+        ctx.fillText(name.length > 8 ? `${name.slice(0, 7)}…` : name, x + (align === 'right' ? -7 : 7), y);
+      });
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#0c0f17';
+    ctx.strokeStyle = '#5ee7ff';
+    ctx.beginPath();
+    ctx.roundRect(w / 2 - 34, middle - 16, 68, 32, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#eceef6';
+    ctx.textAlign = 'center';
+    ctx.font = '700 14px ui-monospace, Consolas, monospace';
+    ctx.fillText(id, w / 2, middle + 1);
+  };
+}
+
+const PREVIEWS = { matchbook, contagion, strike, sieve, chain, tenor, covenant, payoff, ballast, recalc, joinery, darts, lookout };
 
 export function startApps(section) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

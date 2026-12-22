@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>sieve · sort US companies by your own rules</title>
+    <meta name="description" content="A free stock screener built on what companies file with the SEC. Set your own rules, see the warnings, and work out what a price is counting on." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta property="og:title" content="sieve" />
+    <meta property="og:description" content="Sort US companies by your own rules, from their own filings." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/sieve.jpg" />
+    <meta property="og:image:alt" content="A table of companies that fit a set of rules, with their profits, growth and debt" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../strike/">strike</a>
+        <a href="../ballast/">ballast</a>
+        <a href="./" aria-current="page">sieve</a>
+        <a href="../chain/">chain</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../payoff/">payoff</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../darts/">darts</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Stocks · filings · zero dependencies</p>
+        <h1>sieve</h1>
+        <p class="lede">Every listed US company has to file its numbers with the government, and anybody can use them. Set your own rules, see which companies pass, then look at one up close before you believe it.</p>
+        <nav class="toc" aria-label="On this page"><a href="#prices">Add prices</a><a href="#one">One company</a><a href="#evidence">Does this work?</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The screen">
+        <p class="net-story" id="story" aria-live="polite">Getting the companies…</p>
+        <div class="app-bar" id="starts" role="group" aria-label="Rules to start from">
+          <button type="button" class="chip" data-start="solid" aria-pressed="true">Good businesses</button>
+          <button type="button" class="chip" data-start="growing" aria-pressed="false">Growing on their own money</button>
+          <button type="button" class="chip" data-start="better" aria-pressed="false">Getting better</button>
+          <button type="button" class="chip" data-start="buying" aria-pressed="false">Buying back shares</button>
+          <button type="button" class="chip" data-start="all" aria-pressed="false">Everything</button>
+        </div>
+        <div class="fields">
+          <label>Earns on its capital, at least<span class="with"><input id="capital" type="number" inputmode="decimal" step="1" />%</span></label>
+          <label>Cash kept from sales, at least<span class="with"><input id="margin" type="number" inputmode="decimal" step="1" />%</span></label>
+          <label>Sales growth a year, at least<span class="with"><input id="growth" type="number" inputmode="decimal" step="1" />%</span></label>
+          <label>Owes, of what it owns, at most<span class="with"><input id="owes" type="number" inputmode="decimal" step="5" />%</span></label>
+          <label>New shares a year, at most<span class="with"><input id="dilution" type="number" inputmode="decimal" step="0.5" />%</span></label>
+          <label>Checks passed, at least<span class="with"><input id="passed" type="number" inputmode="numeric" min="0" max="9" step="1" />of 9</span></label>
+          <label>Years with a profit, at least<span class="with"><input id="profits" type="number" inputmode="numeric" min="0" max="5" step="1" />of 5</span></label>
+          <label>Size, at least<span class="with">$<input id="smallest" type="number" inputmode="decimal" min="0" step="0.1" />bn</span></label>
+          <label>Size, at most<span class="with">$<input id="largest" type="number" inputmode="decimal" min="0" max="100" step="1" />bn</span></label>
+          <label>What it does<span class="with"><select id="sector"><option value="">Anything</option></select></span></label>
+        </div>
+        <div class="app-bar" id="by" role="group" aria-label="Put the best at the top, judged by">
+          <span class="bar-name">Best first, by</span>
+          <button type="button" class="chip" data-by="gross" aria-pressed="true">Gross profit on assets</button>
+          <button type="button" class="chip" data-by="capital" aria-pressed="true">Return on capital</button>
+          <button type="button" class="chip" data-by="margin" aria-pressed="true">Cash kept</button>
+          <button type="button" class="chip" data-by="growth" aria-pressed="false">Growth</button>
+          <button type="button" class="chip" data-by="dilution" aria-pressed="false">Fewer shares</button>
+          <button type="button" class="chip" data-by="owes" aria-pressed="false">Less debt</button>
+          <button type="button" class="chip" data-by="backed" aria-pressed="false">Profit that's cash</button>
+          <button type="button" class="chip" data-by="passed" aria-pressed="false">Checks</button>
+          <button type="button" class="chip" data-by="free" aria-pressed="false" disabled>Cheapness</button>
+        </div>
+        <div class="app-bar"><label class="tick"><input id="calm" type="checkbox" checked /> Leave out any with a warning</label><span class="gap"></span><button type="button" class="chip" id="download">Download as CSV</button></div>
+        <div class="listing" id="list" tabindex="0" role="region" aria-label="Companies that fit">
+          <table><thead><tr><th>Company</th><th>What it does</th><th>Size</th><th>On capital</th><th>Cash kept</th><th>Growth</th><th>Owes</th><th>New shares</th><th>Checks</th><th class="priced" hidden>P/E</th><th class="priced" hidden>Cash yield</th></tr></thead><tbody></tbody></table>
+        </div>
+      </section>
+      <p class="app-note">Yearly numbers from each company's latest annual report, as it filed them. Size is what outsiders' shares were worth halfway through that report's year, so it can be a year and a half old. The list leaves out companies worth more than $100 billion, by that figure or in December 2026. Type in a price and it goes by that instead. This sorts companies by rules you pick. It isn't advice, and I'm not an adviser.</p>
+
+      <h2 id="prices">Add prices</h2>
+      <div class="fin">
+        <div class="fin-head"><p>A good company can still be a bad buy. Filings don't have prices in them, and price data can't be given away, so bring your own: copy two columns out of a spreadsheet, or type a ticker and a price on each line. They stay in your browser.</p></div>
+        <div class="paste"><label>Tickers and prices<textarea id="paste" rows="5" spellcheck="false" autocomplete="off" placeholder="HRL 24.10&#10;MAT, 19.85"></textarea></label><p id="paste-about" aria-live="polite"></p></div>
+      </div>
+
+      <h2 id="one">One company</h2>
+      <div class="fin">
+        <form class="finder" id="search"><label>Ticker or name <input id="find" list="known" autocomplete="off" spellcheck="false" /></label><datalist id="known"></datalist><button class="chip">Look</button></form>
+        <p class="finder-about" id="find-about" aria-live="polite"></p>
+        <div class="fin-head"><h3 id="one-name"></h3><p id="one-what"></p><p class="toc"><a id="one-chain" href="../chain/">Who it buys from and sells to</a><a id="one-filings" href="https://www.sec.gov/edgar/search/">Its reports at the SEC</a></p></div>
+        <figure class="chart" id="years">
+          <figcaption>The last few years<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>sales</li><li><span class="key" style="--c: #9b7bff"></span>profit</li><li><span class="key" style="--c: #ff6ad5"></span>cash left over</li></ul></figcaption>
+          <svg tabindex="0" aria-label="Sales, profit and the cash left over each year. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="halves">
+          <div><h3 id="passed-about"></h3><ul class="nine" id="checks"></ul></div>
+          <div><h3>Warnings</h3><ul class="alarms" id="flags"></ul></div>
+        </div>
+        <div class="fin-table" id="numbers"><table><thead><tr><th>Measure</th><th>Now</th><th>How it's worked out</th></tr></thead><tbody></tbody></table></div>
+        <h3 class="fin-title">What the price is counting on</h3>
+        <div class="fields">
+          <label>Price of one share<span class="with">$<input id="price" type="number" inputmode="decimal" min="0" step="any" /></span></label>
+          <label>What you want a year<span class="with"><input id="wanted" type="number" inputmode="decimal" value="9" min="4" max="50" step="0.5" />%</span></label>
+        </div>
+        <div class="tiles" id="price-tiles" hidden>
+          <div class="tile"><p class="label">All its shares</p><p class="value" id="says-size"></p><p class="note">price × shares</p></div>
+          <div class="tile"><p class="label">P/E</p><p class="value" id="says-pe"></p><p class="note" id="says-pe-note"></p></div>
+          <div class="tile"><p class="label">Cash yield</p><p class="value" id="says-free"></p><p class="note">cash left over ÷ price of it all</p></div>
+          <div class="tile"><p class="label">EV/EBIT</p><p class="value" id="says-ebit"></p><p class="note">with its debt counted in</p></div>
+        </div>
+        <div class="fin-head"><p id="price-about" aria-live="polite"></p></div>
+      </div>
+
+      <h2 id="evidence">Does this work?</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p><strong>A bit, before costs, and less than it used to.</strong> Researchers have tested rules like these on decades of prices. The best of them did beat the market on paper. Once a rule is published, people use it, and much of the extra goes.</p>
+          <p>I tried it with seven published signs, a falling share count among them. I picked them using only the years up to 2015, then ran them from 2016 to 2025. They beat companies of the same size by 2 to 3% a year, before the cost of trading. That's close enough to nothing that it could be luck. And they still earned less than the whole market, 9.9% a year against 14.8%. The screen on this page is simpler, and I haven't tested it on past prices.</p>
+          <p>So use this to decide what to read next, not what to buy. The most useful part may be the warnings. An index fund has beaten most people who pick, and it takes no time at all.</p>
+        </div>
+        <ul class="sources">
+          <li><a href="https://www.nber.org/papers/w15940">Robert Novy-Marx, The Other Side of Value</a>: gross profit on assets sorts good stocks from bad about as well as cheapness does.</li>
+          <li><a href="https://www.chicagobooth.edu/review/separating-winners-losers">Joseph Piotroski, on separating winners from losers</a>: the nine checks, which he tried on cheap companies only.</li>
+          <li><a href="https://www.bc.edu/bc-web/schools/carroll-school/news/2017/pontiff-paper.html">David McLean and Jeffrey Pontiff</a>: 97 published rules, and how the extra return fades once they're in print.</li>
+        </ul>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>The numbers</h3><p>They come from the SEC's own data service, as each company filed them, and they're public domain. Banks, insurers and landlords are left out, because these measures don't fit them.</p></li>
+        <li><h3>A blank is a blank</h3><p>If a company doesn't report something, you see a question mark. It can't pass a rule about it, and it's never counted as a zero.</p></li>
+        <li><h3>Typing mistakes</h3><p>Companies make them. One filed its size as $6.8 trillion when it meant billion. The builder spots figures a thousand times too big, and years smaller than one of their own quarters.</p></li>
+        <li><h3>The ranking</h3><p>For each thing you pick, every company gets a place from worst to best. The score is the average place. It's simple on purpose: with clever weights it's easy to fool yourself.</p></li>
+        <li><h3>What a price counts on</h3><p>It works backwards. It finds the growth that would make today's price fair for somebody who wants the return you typed. Then you decide whether you believe it.</p></li>
+        <li><h3>Is it right?</h3><p>The tests work one company out by hand, and compare 80 real ones with the same sums done by pandas in Python.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/sieve">The source</a> is engine.js for the sums and app.js for this page. tools/filings.py and tools/sieve.py rebuild the data.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

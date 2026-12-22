@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>strike · price an option, then sell one</title>
+    <meta name="description" content="Set a stock price, a strike and how much the stock moves, and see what the option is worth. Then sell one, hedge it, and watch 2,000 lives of the trade." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta property="og:title" content="strike" />
+    <meta property="og:description" content="What is the right to buy a stock worth? And what happens to whoever sells it?" />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/strike.jpg" />
+    <meta property="og:image:alt" content="An option's value today, above what it would pay on its last day" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="./" aria-current="page">strike</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../sieve/">sieve</a>
+        <a href="../chain/">chain</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../payoff/">payoff</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../darts/">darts</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Options · hedging · zero dependencies</p>
+        <h1>strike</h1>
+        <p class="lede">An option is the right to buy or sell a stock at a price fixed today. It's worth something even when using it now would lose money, because things might change. Work out how much, then take the other side: sell one, hedge it, and see what you're left with.</p>
+        <nav class="toc" aria-label="On this page"><a href="#sell">Sell one</a><a href="#steps">Get there by coin flips</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The option">
+        <p class="net-story" id="story" aria-live="polite"></p>
+        <div class="pair">
+        <figure class="chart" id="worth">
+          <figcaption>What it's worth, across every price the stock could have<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>today</li><li><span class="key" style="--c: #9b7bff"></span>on its last day</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The option's value today and on its last day, against the price of the stock. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        </div>
+        <div class="tiles">
+          <div class="tile"><p class="label">Costs today</p><p class="value" id="cost"></p><p class="note" id="cost-note"></p></div>
+          <div class="tile"><p class="label">If the stock goes up $1</p><p class="value" id="delta"></p><p class="note" id="delta-note"></p></div>
+          <div class="tile"><p class="label">If a day goes by</p><p class="value" id="theta"></p><p class="note" id="theta-note"></p></div>
+          <div class="tile"><p class="label">If the stock starts moving more</p><p class="value" id="vega"></p><p class="note" id="vega-note"></p></div>
+          <div class="tile"><p class="label">If you could use it any day</p><p class="value" id="early"></p><p class="note" id="early-note"></p></div>
+        </div>
+        <div class="app-bar sliders">
+          <label for="spot">The stock is at <output id="spot-out"></output><input type="range" id="spot" min="50" max="150" step="1" /></label>
+          <label for="strike">The option is to trade it at <output id="strike-out"></output><input type="range" id="strike" min="50" max="150" step="1" /></label>
+          <label for="months">Time left <output id="months-out"></output><input type="range" id="months" min="1" max="12" step="1" /></label>
+          <label for="vol">How much it moves in a year <output id="vol-out"></output><input type="range" id="vol" min="5" max="80" step="1" /></label>
+          <label for="rate">Interest rate <output id="rate-out"></output><input type="range" id="rate" min="0" max="10" step="0.25" /></label>
+        </div>
+        <div class="app-bar" role="group" aria-label="Which right">
+          <button type="button" class="chip" id="call">The right to buy (a call)</button>
+          <button type="button" class="chip" id="put">The right to sell (a put)</button>
+          <span class="gap"></span>
+          <button type="button" class="chip" id="reset">Start over</button>
+        </div>
+      </section>
+      <p class="app-note">Prices are for one share, on a stock that pays no dividends. In the US an option covers 100 shares, so multiply by 100. This shows how the maths works. It isn't advice.</p>
+
+      <h2 id="sell">Now sell one</h2>
+      <div class="fin">
+        <div class="fin-head"><p>You take the money today and owe whatever the option pays on its last day. If you do nothing, you're betting on the stock. If you hold just enough of it to cancel out each small move, and put that right every so often, most of the bet goes away. <strong>Hedging doesn't make you money. It makes the answer less of a surprise.</strong></p></div>
+        <div class="fin-controls" id="often" role="group" aria-label="How often to put the hedge right"></div>
+        <figure class="chart" id="lives">
+          <figcaption>What you're left with, in 2,000 lives<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>hedged this often</li><li><span class="key" style="--c: #9b7bff"></span>never hedged</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The share of 2,000 lives that end with each profit or loss, hedged and not. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="tiles">
+          <div class="tile"><p class="label">On average</p><p class="value" id="average"></p><p class="note" id="average-note"></p></div>
+          <div class="tile"><p class="label">How far a life usually lands from that</p><p class="value" id="miss"></p><p class="note" id="miss-note"></p></div>
+          <div class="tile"><p class="label">One life in 20 is worse than</p><p class="value" id="bad"></p><p class="note" id="bad-note"></p></div>
+        </div>
+        <div class="app-bar sliders">
+          <label for="real">How much the stock really moves in a year <output id="real-out"></output><input type="range" id="real" min="5" max="80" step="1" /></label>
+        </div>
+        <div class="fin-head"><p id="sell-about" aria-live="polite"></p></div>
+      </div>
+
+      <h2 id="steps">Get there by coin flips</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Forget the formula. Say the stock can only go up a bit or down a bit at each step, and work backwards from the last day. With one step the answer is rough. With a thousand it's the formula's answer. The coin-flip way also knows something the formula doesn't: what it's worth to be able to use the option early.</p></div>
+        <div class="fin-table" id="tree">
+          <table><thead><tr><th>Steps</th><th>Price</th><th>Off the formula by</th><th>If you could use it any day</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>The formula</h3><p>Black, Scholes and Merton worked it out in 1973. If you can cancel the risk by trading the stock, the option has only one price that doesn't hand somebody free money. Which way the stock is heading doesn't come into it.</p></li>
+        <li><h3>The Greeks</h3><p>Delta is how far the price moves with the stock, and also how many shares cancel it out. Theta is what a day costs. Vega is what you gain when the stock gets jumpier. Traders watch these more than the price.</p></li>
+        <li><h3>Why hedging leaves a bit over</h3><p>The right number of shares changes all the time, and you only fix it now and then. Hedge four times as often and what's left over halves. In real life every fix costs money, which this leaves out.</p></li>
+        <li><h3>Selling fear</h3><p>If the stock moves less than the price assumed, the seller keeps the difference on average. If it moves more, they pay it. That's the real bet in selling options, and the slider above lets you lose it.</p></li>
+        <li><h3>Is it right?</h3><p>The tests compare 200 random options with options-pricer, my library in Python: prices, all five Greeks, and coin-flip trees with and without early use. They also check the example in John Hull's textbook.</p></li>
+        <li><h3>Checked against theory</h3><p>Two results from outside check the 2,000 lives. The average has to be the gap between two prices, however you hedge. And what's left over has to shrink the way Derman and Kamal worked out in 1999. Both hold.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/strike">The source</a> is engine.js for the prices and the lives, and app.js for this page.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

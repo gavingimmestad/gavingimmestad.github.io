@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>chain · who supplies whom</title>
+    <meta name="description" content="Pick a company and see who supplies it, who it sells to and which products it runs on, in the words of the companies themselves." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta property="og:title" content="chain" />
+    <meta property="og:description" content="Who supplies whom, and which products they all rely on." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/chain.jpg" />
+    <meta property="og:image:alt" content="A company in the middle, its suppliers on the left and its customers on the right" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../strike/">strike</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../sieve/">sieve</a>
+        <a href="./" aria-current="page">chain</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../payoff/">payoff</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../darts/">darts</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Companies · suppliers · zero dependencies</p>
+        <h1>chain</h1>
+        <p class="lede">No company does everything itself. Pick one and see who supplies it, who it sells to and what it runs on. Every link here is something a company wrote in its own yearly report, and you can open the report and check.</p>
+        <nav class="toc" aria-label="On this page"><a href="#words">In their words</a><a href="#stop">If it stopped</a><a href="#goods">Products</a><a href="#two">Two companies</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The map">
+        <form class="finder" id="search"><label>Company or product <input id="find" list="known" autocomplete="off" spellcheck="false" placeholder="AAPL, Boeing 737, TSMC" /></label><datalist id="known"></datalist><button class="chip">Go</button></form>
+        <p class="finder-about" id="find-about" aria-live="polite"></p>
+        <div class="links" id="map">
+          <svg aria-hidden="true"></svg>
+          <div class="left"><h3 id="left-name"></h3><ul id="left"></ul></div>
+          <div class="middle"><div class="middle-card"><strong id="at"></strong><p id="at-about"></p></div></div>
+          <div class="right"><h3 id="right-name"></h3><ul id="right"></ul></div>
+        </div>
+        <p class="net-story" id="story" aria-live="polite">Getting the links…</p>
+        <div class="app-bar" id="tries" role="group" aria-label="Ones to try"><span class="bar-name">Try</span></div>
+      </section>
+      <p class="app-note" id="span-note"></p>
+
+      <h2 id="words">In their words</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Each row is one report and the words found in it. A company has to say when one customer brings in a tenth of its sales, but not who it is, and many write "Customer A" instead. So a missing link doesn't mean there isn't one.</p></div>
+        <div class="fin-table evidence" id="evidence"><table><thead><tr><th>Link</th><th>Who wrote it</th><th>What it says</th><th>Report</th></tr></thead><tbody></tbody></table></div>
+        <p><button type="button" class="chip" id="more" hidden></button></p>
+        <p class="fin-links"><a class="fin-link" id="numbers-link" href="../sieve/">See its numbers in sieve</a></p>
+      </div>
+
+      <h2 id="stop">If it stopped</h2>
+      <div class="fin">
+        <div class="fin-head"><p id="stop-about"></p></div>
+        <ol class="steps" id="steps"></ol>
+      </div>
+
+      <h2 id="goods">Products everybody uses</h2>
+      <div class="fin">
+        <div class="fin-head"><p>The number is how many companies name it in a yearly report. For most software, the report has to say they use it, with words like "hosted on". For chips, planes, engines, drugs and payments, naming it is enough, so airlines and parts makers are both there.</p></div>
+        <div class="goods" id="all-goods"></div>
+      </div>
+
+      <h2 id="two">What two companies share</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Two companies that look separate can lean on the same supplier. If you own both, you've made one bet twice.</p></div>
+        <form class="finder" id="pair"><label>First <input id="first" list="known" autocomplete="off" spellcheck="false" /></label><label>Second <input id="second" list="known" autocomplete="off" spellcheck="false" /></label><button class="chip">Compare</button></form>
+        <ol class="steps" id="shared" aria-live="polite"></ol>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>Where the links come from</h3><p>The SEC lets anybody search the full text of yearly reports. I asked it for thousands of phrases, such as "sales to Boeing" and "rely on TSMC", and kept every listed company whose report has one.</p></li>
+        <li><h3>Which way round</h3><p>The phrase says who's buying. One needs care: a shop that writes "Nike accounted for 20%" means what it bought, not what it sold. Shops and wholesalers are turned round for that reason.</p></li>
+        <li><h3>What it can't see</h3><p>The search says which report has the words, not the sentence around them. So some links will be wrong, or out of date. Open the report before you rely on one.</p></li>
+        <li><h3>Who it knows</h3><p>It asks about well over a hundred big companies by name, and finds everyone who names them. Two small companies that only name each other aren't here.</p></li>
+        <li><h3>What terminals do</h3><p>The ones banks rent have far more links, and dollar amounts, because people are paid to collect them. This is the part anybody can check for free.</p></li>
+        <li><h3>Is it right?</h3><p>The tests work a made-up set of companies out by hand. They also look for links that are well known, like Cirrus Logic selling to Apple, and make sure they're the right way round.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/chain">The source</a> is engine.js for the rules and app.js for this page. tools/links.py collects the links.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

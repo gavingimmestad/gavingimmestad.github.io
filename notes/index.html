@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Notes · mistakes worth telling</title>
+    <meta name="description" content="Eleven real bugs from these projects: what went wrong, why nobody noticed, and what finds them now." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta property="og:title" content="Mistakes worth telling" />
+    <meta property="og:description" content="Eleven real bugs: what went wrong, why nobody noticed, and what finds them now." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/home.jpg" />
+    <meta property="og:image:alt" content="The front page of the site" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+  </head>
+  <body class="app report notes">
+    <a class="skip" href="#trillion">Skip to the notes</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../strike/">strike</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../sieve/">sieve</a>
+        <a href="../chain/">chain</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../payoff/">payoff</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../darts/">darts</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Notes</p>
+        <h1>Mistakes worth telling</h1>
+        <p class="lede">Eleven bugs from the projects on this site. Nearly all of them looked fine from the outside. That's what makes them worth writing down.</p>
+        <nav class="toc" aria-label="On this page"><a href="#trillion">A company worth $6.8 trillion</a><a href="#law">The sums were right and the law was wrong</a><a href="#blanks">Two blanks that matched</a><a href="#corner">A put worth 74% too much</a><a href="#comma">One thousand and ten, or one</a><a href="#zero">Interest rates that did nothing, and still cost money</a><a href="#unknown">A word it didn't know, counted as no</a><a href="#clean">Clean, it said</a><a href="#blur">The blur that cost more than the fractal</a><a href="#shuffle">A shuffle that came out different</a><a href="#label">The slider with no name</a></nav>
+      </div>
+
+      <h2 id="trillion">A company worth $6.8 trillion</h2>
+      <p>Every US company puts its size on the front of its yearly report. One that makes materials for screens typed $6.8 trillion. It meant billion. Another typed $1.2 million for $1.2 billion.</p>
+      <p><a href="../sieve/">sieve</a> sorts companies by size, so mistakes like that would have gone straight to the top or vanished. Now it compares the size with the share count and with what the company owns, and a figure a thousand times out gives itself away. It also drops any company whose year of sales is smaller than one of its own quarters. <strong>Data from an official source is still typed by a person.</strong></p>
+      <h2 id="law">The sums were right and the law was wrong</h2>
+      <p>US lenders have to stop charging for mortgage insurance when a loan is due to reach 78% of the home's value. My calculator worked out when that would happen with your extra payments counted in. Pay more, and the insurance ended sooner.</p>
+      <p>But the law goes by the original schedule. Extra payments don't move that date, though you can ask at 80%. Every sum was worked out correctly, and the answer was still wrong. A test can only check the rule you give it. <a href="../payoff/">payoff</a> has the right one now.</p>
+      <h2 id="blanks">Two blanks that matched</h2>
+      <p>In SQL, a blank never equals another blank. That's the rule. While testing <a href="../joinery/#theirs">joinery</a> against SQLite on random queries, one came out different. SQLite, with an index and a certain kind of join, had matched two blanks to each other.</p>
+      <p>It looked like my mistake. It wasn't. Versions 3.50.4 and 3.53.4 of one of the most used databases in the world both do it. If you compare two programs often enough, now and then it's the famous one that's wrong.</p>
+      <h2 id="corner">A put worth 74% too much</h2>
+      <p>One way to price an option is to fill in a grid of stock prices and dates. My grid in options-pricer spaced its prices evenly, a few dollars apart. For a calm stock that's fine. For a five-year option on one that swings 60% a year, the grid had to stretch so far that hardly any of its points were near the price that mattered. A put came out 74% too high.</p>
+      <p>Now the points are spaced by percentage, not by dollars, so there are always plenty where they count.</p>
+      <h2 id="comma">One thousand and ten, or one</h2>
+      <p>In half the world 1,010.50 is a thousand and ten. In the other half a comma is a decimal point. backtest-lab saw a file with semicolons between its columns, decided it was European, and read 1,010.50 as 1.0105. It also read 31.01.2024 as a day in January 1970.</p>
+      <p>Nothing crashed. You'd have got a chart, and it would have been nonsense. Now it looks at how the file uses its commas and points before it decides, and a price it can't read is an error.</p>
+      <h2 id="zero">Interest rates that did nothing, and still cost money</h2>
+      <p>bank-alm works out how a bank's earnings change if rates move. Give it something with a rate already below zero, don't move rates at all, and it still said earnings would change. The new rate wasn't allowed below zero, but the old one was, so the two never matched.</p>
+      <p>The test that finds this is almost silly: change nothing, and check that nothing changes. It's one of the most useful tests there is.</p>
+      <h2 id="unknown">A word it didn't know, counted as no</h2>
+      <p>credit-risk reads a column that says whether a row is a pool of small loans or one big one. It knew yes and no. Anything else, even a plain y, quietly became no. That turned a pool of small loans into one big borrower, which is a much riskier thing.</p>
+      <p>Now it stops and says so. A program that isn't sure shouldn't guess. That's how a small mistake becomes a number in a report.</p>
+      <h2 id="clean">Clean, it said</h2>
+      <p>opsec takes personal details out of files before you share them. For some files it said it was done when it had left a name in, or the place a photo was taken. That's worse than doing nothing, because you'd go ahead and share it.</p>
+      <p>A tool that protects people has to be judged by what's left in the file, not by what it took out. So that's what its tests look at.</p>
+      <h2 id="blur">The blur that cost more than the fractal</h2>
+      <p>The top of the front page draws a live zoom into the Mandelbrot set, every point of it worked out many times a second. The most expensive thing on that screen turned out to be a frosted-glass effect on the buttons. Their background never stops moving, so the graphics chip had to blur it again for every frame.</p>
+      <p>That cost more than the fractal. The buttons are plain now. Measure everything, not only the part that looks hard.</p>
+      <h2 id="shuffle">A shuffle that came out different</h2>
+      <p>There's a famous one-line way to shuffle a list: sort it, and answer each "which goes first?" at random. It isn't a fair shuffle, and it isn't the same in every browser either, because each one sorts in its own way.</p>
+      <p>These pages start their random numbers from a fixed seed, so everybody should see the same thing. With that shuffle they didn't. Now the shuffles are written out by hand, and a test pins the order.</p>
+      <h2 id="label">The slider with no name</h2>
+      <p>A screen reader reads out the label of a slider. Some of mine sat in labels beside a number showing the value. In HTML a label belongs to the first thing in it that can have one, and that was the number. So those sliders had no name, and the page looked perfect.</p>
+      <p>A test now reads every label on the site and checks what it's really attached to.</p>
+    </main>
+
+    <footer class="footer"><p>No cookies, no tracking. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>
