@@ -2,6 +2,7 @@ import { startApps } from './apps.js';
 import { startFinance } from './finance.js';
 import { startHero } from './hero.js';
 import { startMarkets } from './markets.js';
+import { startNews } from './news.js';
 import { startScan } from './scan.js';
 import { startTerminal } from './terminal.js';
 
@@ -13,6 +14,7 @@ startTerminal(document.getElementById('terminal'));
 startFinance(document.getElementById('banking'));
 startScan(document.getElementById('redscan'));
 startMarkets(document.getElementById('markets'));
+startNews(document.getElementById('news'));
 
 // The nav gets a backdrop once the page has scrolled off the hero's top edge.
 const nav = document.getElementById('nav');

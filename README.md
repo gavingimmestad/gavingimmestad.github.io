@@ -84,6 +84,8 @@ npm test                      # node --test
 
 `tools/markets.py` rewrites `markets.json` from local copies of options-pricer and backtest-lab: `pip install -e ../options-pricer -e ../backtest-lab`, then `python tools/markets.py`.
 
+`tools/news.py` rewrites `news.json`, the dates in the release calendar, from the agencies' own pages: `pip install pypdfium2`, then `python tools/news.py`. It needs running every autumn, once the next year's dates are out, or when an agency moves one.
+
 `tools/market.mjs` runs every matchbook experiment again and rewrites `matchbook/results.js`, which takes about a minute: `node tools/market.mjs`.
 
 `tools/ballast.mjs` runs ballast's eighty years again from Kenneth French's data and rewrites `ballast/market.js` and `ballast/results.js`, which takes two or three minutes; its first lines say what to download. The data itself can't be shared, so it stays out of this repository. `tools/ballast_check.py` rewrites scipy's answers in `test/ballast.json`.
@@ -113,6 +115,7 @@ npm test                      # node --test
 | `js/charts.js`, `js/finance.js` | small SVG charts, and the banking section that draws `finance.json` with them |
 | `js/scan.js` | the redscan section, from `redscan.json` |
 | `js/markets.js` | the markets section, from `markets.json` |
+| `js/news.js` | the release calendar at the end of it, from `news.json` |
 | `test/*.test.mjs` | `node --test` suite |
 
 ## Privacy

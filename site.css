@@ -514,6 +514,16 @@ main { position: relative; }
 .fin-table thead th { color: var(--muted); font-weight: 500; }
 .fin-link { justify-self: start; font: 600 0.88rem var(--sans); color: var(--text); text-decoration: none; }
 .fin-link:hover { color: var(--c1); }
+.news { margin: 0; padding: 0; list-style: none; font-size: 0.92rem; line-height: 1.5; }
+.news li { display: grid; gap: 2px 24px; padding: 12px 0; border-top: 1px solid var(--border); }
+.news a { justify-self: start; font-weight: 600; }
+.news time { font-variant-numeric: tabular-nums; }
+.news time span, .news p, .news-note { color: var(--muted); }
+.news-note { font-size: 0.85rem; }
+@media (min-width: 760px) {
+  .news li { grid-template-columns: 12.5em 12.5em minmax(0, 1fr); }
+  .news time span { display: block; }
+}
 @media (min-width: 900px) { .fin-charts.two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 
 @media (max-width: 860px) {
