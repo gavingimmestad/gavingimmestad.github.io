@@ -1,6 +1,6 @@
 # gavingimmestad.github.io
 
-The source of a personal site: a live deep zoom into the Mandelbrot set on your GPU, four programs to use right in the browser, real output from a terminal fractal explorer, and a few finance and terminal projects.
+The source of a personal site: eight programs to use right in the browser, from a stock exchange to a bank's books, pages for employers that link every claim to its proof, bank stress tests and option pricing drawn from real tool output, a live deep zoom into the Mandelbrot set on your GPU, and a terminal fractal explorer.
 
 **Live: https://gavingimmestad.github.io/**
 
@@ -10,19 +10,38 @@ The undersleep game that used to live here moved into the mandelbrot explorer, w
 
 Each has its own page, its own tests and no dependencies, and its preview on the front page runs on the same engine. The folder names link to how each one works and what it found.
 
-| [matchbook](matchbook/) | [contagion](contagion/) | [ballast](ballast/) | [recalc](recalc/) |
+| [matchbook](matchbook/) | [contagion](contagion/) | [tenor](tenor/) | [covenant](covenant/) |
 |---|---|---|---|
-| [![A heat map of orders waiting on a simulated stock exchange](matchbook/still.webp)](https://gavingimmestad.github.io/matchbook/) | [![Forty banks joined by their loans](contagion/still.webp)](https://gavingimmestad.github.io/contagion/) | [![A grid of what a portfolio held, year by year](ballast/still.webp)](https://gavingimmestad.github.io/ballast/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) |
+| [![A heat map of orders waiting on a simulated stock exchange](matchbook/still.webp)](https://gavingimmestad.github.io/matchbook/) | [![Forty banks joined by their loans](contagion/still.webp)](https://gavingimmestad.github.io/contagion/) | [![Six shocks to a bank, and the limit](tenor/still.webp)](https://gavingimmestad.github.io/tenor/) | [![Three hundred runs of a loan, with the ones that failed in pink](covenant/still.webp)](https://gavingimmestad.github.io/covenant/) |
+
+| [ballast](ballast/) | [recalc](recalc/) | [joinery](joinery/) | [lookout](lookout/) |
+|---|---|---|---|
+| [![A grid of what a portfolio held, year by year](ballast/still.webp)](https://gavingimmestad.github.io/ballast/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) | [![A query that adds up what each shop took, with its answer below](joinery/still.webp)](https://gavingimmestad.github.io/joinery/) | [![A link that says paypal.com, and where it really goes](lookout/still.webp)](https://gavingimmestad.github.io/lookout/) |
 
 - **matchbook** is a stock exchange's matching engine: a price-time priority order book in typed arrays, with noise traders, informed traders and a market maker to trade against. Under the live market, its page follows one trade step by step, and has three experiments on what trading really costs. It gets through 17 million orders a second in a browser on a laptop, and a button times it on yours. The tests send 30,000 random orders to it and to a slow, obvious book, and every trade has to match.
 - **contagion** is forty made-up banks that lend to each other. Knock one over and it works out who can still pay whom (Eisenberg and Noe's clearing model, with failure costs and fire sales), round by round, and what sank each one. Then it tries eight ways to stop it on a hundred banking systems. The tests solve 30 systems a second way and compare every payment.
+- **tenor** gives you a made-up $1.2 billion bank that loses 41% of its capital if rates rise two points. Swap, sell and borrow until all six of Basel's shocks fit inside the limits, then print the memo for the committee. Of the 2,013 plans the controls can make, 9 work. The tests run four of them through bank-alm in Python and compare to the cent.
+- **covenant** is a $6 million loan to decide. It works out what the borrower can pay, how far its sales can fall, how often it fails in 20,000 simulated lives, and what rate covers the risk, then prints the credit memo. The tests check its capital formula against the examples Basel published.
 - **ballast** splits money across 30 US industries in seven ways, from an even split to risk parity, hierarchical risk parity, Markowitz's maximum Sharpe and momentum, and runs each through eighty years of real returns. Then it asks whether the winner was lucky: by shuffling history a thousand times, by counting every version tried (White's reality check), and by looking at what happened after the idea was published. The tests compare every method with scipy.
 - **recalc** is a spreadsheet: a parser, 54 functions and a dependency graph that recalculates only what an edit can reach. Pick a cell and it shows its working, piece by piece. `test/excel.json` holds 1,200 formulas, most of them random, with Microsoft Excel's answers. It agrees on 1,189; the rest are `RATE` calls Excel gives up on and numbers typed with more than 15 digits.
+- **joinery** is a SQL database with a year of a made-up bank's books in it, and somebody in there is laundering money. Six queries find them, and every answer shows the steps it took. It got 400,000 random queries the way SQLite does, and turned up a bug in SQLite on the way.
+- **lookout** is three checks for before you click, post or paste: where a link really goes, what a photo says about you (with a clean copy to save), and which passwords are in a text. The page's own rules forbid it to connect to anything. It goes by the same rules as opsec, a command-line tool in Python, and the tests compare 94 answers, down to the last byte of each cleaned photo.
+
+## For employers
+
+[The page for employers](https://gavingimmestad.github.io/work/) sorts all of this by job, and each line links to its proof. It prints on one sheet with a QR code. Behind it:
+
+- **[A case study](https://gavingimmestad.github.io/work/svb/)** that runs an interest rate test on Silicon Valley Bank's accounts from 14 months before it failed. The model is compared with what the bank reported, quarter by quarter.
+- **[A validation report](https://gavingimmestad.github.io/work/validation/)** on my own credit model, under the headings of the 2026 US guidance on model risk. It solves the model a second way without simulating, sets it against forty years of bank losses, and lists five findings.
+- **[A research note](https://gavingimmestad.github.io/work/momentum/)** on whether momentum's record is luck, in two pages.
+- **[A proof page](https://gavingimmestad.github.io/work/proof/)** that runs nine of the checks in your browser, with a slider that puts a mistake in to see which ones notice.
+- **[A one-minute tour](https://gavingimmestad.github.io/work/tour/)** made for a phone.
+- **[A workbook](work/models.xlsx)** with the bank, the loan and the loan book again in live Excel formulas, and a sheet that compares them with the code.
 
 ## What else is on the page
 
-- **A live deep zoom.** The background dives on its own through nine famous places (Seahorse Valley, a double spiral, the Feigenbaum point, a mini Mandelbrot, the Burning Ship, small copies of the Celtic and the Perpendicular Ship, and more) to about 10<sup>12</sup>×, with the 15 colour schemes from the terminal explorer.
-- **Explore mode.** Drag to move, scroll or pinch to zoom, double-click to dive, `space` for the autopilot, `a` for ASCII or the smooth picture, `p` for the next palette, `f` for the next formula (Mandelbrot, Burning Ship, Celtic, Buffalo, Perpendicular Ship, Tricorn), `r` to reset, `Esc` to leave. The address bar keeps a `#view=` link to wherever you are, so a view can be shared.
+- **A live deep zoom.** The background dives on its own through nine famous places (Seahorse Valley, a double spiral, the Feigenbaum point, a mini Mandelbrot, the Burning Ship, small copies of the Celtic and the Perpendicular Ship, and more), with the 15 colour schemes from the terminal explorer. It never slows down or waits at the bottom. Four of the dives are to points that look alike at every depth, and those run for 17 minutes, to 10<sup>280</sup>×.
+- **Explore mode.** Drag to move, scroll or pinch to zoom, double-click to dive, `space` for the autopilot, `a` for ASCII or the smooth picture, `p` for the next palette, `f` for the next formula (Mandelbrot, Burning Ship, Celtic, Buffalo, Perpendicular Ship, Tricorn), `r` to reset, `Esc` to leave. The Mandelbrot goes to 10<sup>280</sup>× here too, and the other formulas to 10<sup>26</sup>×. The address bar keeps a `#view=` link to wherever you are, so a view can be shared.
 - **ASCII mode, the default.** The same view drawn as coloured characters, ranked like the terminal explorer ranks them; `a` switches to the smooth picture and back. The GPU does all of it, the ranking and the characters too, so the page never waits for anything to come back.
 - **A terminal window** playing frames recorded from the real program, including a dive 10<sup>28</sup>× deep and the 3D Mandelbulb.
 - **undersleep's preview**, which only plays when asked, because it flashes.
@@ -32,7 +51,7 @@ Each has its own page, its own tests and no dependencies, and its preview on the
 
 ## How the deep zoom works
 
-Plain float32 maths on a GPU turns to mush near 10<sup>5</sup>×. Instead, the page computes one *reference orbit* at the centre of the view in JavaScript doubles and uploads it as a texture. Each pixel then iterates only its tiny difference from that orbit, in float32 (perturbation theory):
+Plain float32 maths on a GPU turns to mush near 10<sup>5</sup>×. Instead, the page computes one *reference orbit* at the centre of the view in JavaScript BigInts and uploads it as a texture. Each pixel then iterates only its tiny difference from that orbit, in float32 (perturbation theory):
 
 ```
 d(n+1) = 2·Z(n)·d(n) + d(n)² + dc
@@ -44,9 +63,11 @@ Most of those steps are never taken one by one. While `d` is small, a whole stre
 
 Even so, a deep picture takes longer than a frame. So the smooth look draws each one a slice a frame, for where the view will be by the time it's done, and until then it shows the last one, moved and scaled to fit. The motion keeps the screen's pace while the resolution follows the GPU's, and a view that stops moving gets one more picture at full resolution.
 
-The depth limit is the centre itself: doubles carry about 16 digits, so the page stops near widths of 10<sup>-13</sup>. The terminal explorer gets past that with 1,100-bit BigInt centres.
+The centre is a pair of 1,100-bit BigInts, like the terminal explorer's: doubles carry about 16 digits, and would stop the zoom near 10<sup>13</sup>×. Everything else is a difference from that centre, which a double holds down to about 10<sup>-308</sup>, and that is what sets the limit now.
 
-`js/math.js` holds all of the maths with no DOM, and the tests check it against plain iteration. That includes float32 copies of the shader's loops, jumps and all, at zooms up to 10<sup>12</sup>×.
+Float32 gives out much sooner, near 10<sup>-38</sup>, and squaring gets there in half the way. So once a Mandelbrot pixel is narrower than 10<sup>-18</sup>, a second shader takes over the start of each point. It keeps `d` as a float and a separate exponent, and moves only by jumps, from a table whose numbers carry exponents too. When `d` has grown enough for plain float32, the usual loop carries on, and it hands back whenever a point returns that close to 0. The folded formulas have no jumps, so they stop at 10<sup>26</sup>×.
+
+`js/math.js` holds all of the maths with no DOM, and the tests check it against plain iteration. That includes float32 copies of the shader's loops, jumps and all, at zooms up to 10<sup>12</sup>×. The jumps for deeper views are checked in doubles, down to 10<sup>280</sup>×, against points followed in BigInts.
 
 ## Run it
 
@@ -69,6 +90,10 @@ npm test                      # node --test
 
 `tools/excel.ps1` asks a local copy of Excel every formula in `test/excel.json` again and rewrites its answers: `powershell -ExecutionPolicy Bypass -File tools/excel.ps1`.
 
+`tools/tenor_check.py` rewrites `test/tenor.json`, bank-alm's own answers for tenor and for the Silicon Valley Bank study, and `tools/validation.py` runs the validation report's tests again, which takes about four minutes. `tools/workbook.py` builds the workbook and has a local copy of Excel work it out. Each one's first lines say what it needs.
+
+`tools/lookout_rules.py` copies opsec's rules into `lookout/rules.js` and its answers into `test/lookout.json`: `pip install -e ../opsec pillow`, then `python tools/lookout_rules.py`.
+
 `tools/finance.py` rewrites `finance.json` from local copies of the two banking tools: `pip install -e ../bank-alm -e ../credit-risk`, then `python tools/finance.py`.
 
 ## Layout
@@ -76,13 +101,15 @@ npm test                      # node --test
 | Path | |
 |---|---|
 | `index.html`, `site.css` | the front page |
-| `matchbook/`, `contagion/`, `ballast/`, `recalc/` | the programs, each with a README that says what every file does |
+| `matchbook/`, `contagion/`, `tenor/`, `covenant/`, `ballast/`, `recalc/`, `joinery/`, `lookout/` | the programs, each with a README that says what every file does |
+| `work/` | the pages for employers, with the handout and the reports as PDFs |
 | `apps.css`, `js/apps.js` | the programs' shared look, and their live previews on the front page |
 | `og/` | the pictures links to the site show when shared |
 | `js/math.js` | palettes, reference orbits, the jumps along them, dive targets: pure and tested |
 | `js/fractal.js` | the WebGL2 renderer, ASCII mode included |
 | `js/hero.js` | autopilot, explore mode, controls, adaptive resolution |
 | `js/terminal.js` | plays `frames.json` in the terminal window |
+| `js/paper.js` | what the memos in tenor and covenant are built from |
 | `js/charts.js`, `js/finance.js` | small SVG charts, and the banking section that draws `finance.json` with them |
 | `js/scan.js` | the redscan section, from `redscan.json` |
 | `js/markets.js` | the markets section, from `markets.json` |

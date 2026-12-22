@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>joinery · a SQL database from scratch</title>
+    <meta name="description" content="A SQL database written from scratch and checked against SQLite, with a year of a made-up bank's books in it. Somebody in there is laundering money. Six questions will find them." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="joinery" />
+    <meta property="og:description" content="A SQL database written from scratch, and a money launderer to catch with it." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/joinery.jpg" />
+    <meta property="og:image:alt" content="A SQL query, its answer, and the steps the database took to find it" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="./" aria-current="page">joinery</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Databases · JavaScript · zero dependencies</p>
+        <h1>joinery</h1>
+        <p class="lede">A SQL database, written from scratch, holding a year of a made-up bank's books. Somebody in there is laundering money, and six questions will find them. Every answer comes with the steps it took to get there.</p>
+        <nav class="toc" aria-label="On this page"><a href="#plans">Same question, less work</a><a href="#index">Inside an index</a><a href="#right">Is it right?</a><a href="#theirs">A bug in SQLite</a><a href="#all">Every function</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The database">
+        <div class="case">
+          <div class="case-head">
+            <p class="eyebrow" id="case-number"></p>
+            <div class="case-dots" id="case-dots" role="group" aria-label="Questions"></div>
+          </div>
+          <h2 id="case-title"></h2>
+          <p id="case-ask"></p>
+          <p class="case-found" id="case-found" aria-live="polite"></p>
+          <div class="fin-controls">
+            <button type="button" class="chip" id="hint">Hint</button>
+            <button type="button" class="chip" id="solve">Show me one way</button>
+            <button type="button" class="chip" id="onward" hidden>Next question</button>
+          </div>
+        </div>
+        <div class="desk">
+          <div class="desk-main">
+            <div class="editor">
+              <pre id="paint" aria-hidden="true"></pre>
+              <textarea id="sql" aria-label="SQL to run" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+            </div>
+            <div class="app-bar">
+              <button type="button" class="btn primary" id="run">Run</button>
+              <label class="chip select"><span class="visually-hidden">Other things to ask</span><select id="examples"><option value="">Other things to ask</option></select></label>
+              <span class="gap"></span>
+              <button type="button" class="chip" id="undo" disabled>Undo the last change</button>
+            </div>
+          </div>
+          <div class="tables" id="tables" role="group" aria-label="Tables. Pick one to read it."></div>
+        </div>
+        <p class="sheet-status" id="status" aria-live="polite"></p>
+        <div class="rows" id="rows" tabindex="0" role="region" aria-label="The answer"></div>
+        <div class="plan">
+          <div class="plan-head">
+            <h3>How it got there</h3>
+            <div class="fin-controls" id="options" role="group" aria-label="What the planner can use">
+              <button type="button" class="chip" aria-pressed="true" data-use="indexes">Indexes</button>
+              <button type="button" class="chip" aria-pressed="true" data-use="hashes">Hash tables</button>
+              <button type="button" class="chip" aria-pressed="true" data-use="reorder">Best order</button>
+            </div>
+          </div>
+          <div class="fin-table"><table id="plan"><thead><tr><th>Step</th><th>Looked at</th><th>Expected</th><th>Passed on</th></tr></thead><tbody></tbody></table></div>
+        </div>
+      </section>
+      <p class="app-note"><kbd>Ctrl</kbd> with <kbd>Enter</kbd> runs what's in the box. You can change the data too: <code>INSERT</code>, <code>UPDATE</code>, <code>DELETE</code> and <code>CREATE INDEX</code> all work, and so do <code>BEGIN</code> and <code>ROLLBACK</code>. Switch something off under "How it got there" and the same question is answered the hard way. "Expected" is how many rows the planner thought each step would pass on.</p>
+
+      <h2 id="plans">Same question, less work</h2>
+      <div class="fin">
+        <div class="fin-head"><p>SQL says what you want, not how to find it. This one asks for the takings of every business, by town, from four tables. The answer is the same each time. What changes is what the planner is allowed to use.</p></div>
+        <div class="fin-controls"><button type="button" class="btn primary" id="time">Time it on your machine</button><button type="button" class="btn ghost" id="open-race">Open it in the editor</button></div>
+        <div class="fin-table" id="times">
+          <table>
+            <caption id="times-title">On the laptop it was written on</caption>
+            <thead><tr><th>What it can use</th><th>Rows looked at</th><th>Time</th></tr></thead>
+            <tbody><tr><th>Everything</th><td>7,631</td><td>0.5 ms</td></tr><tr><th>No indexes</th><td>19,557</td><td>0.9 ms</td></tr><tr><th>The tables in the order they're written</th><td>30,434</td><td>2.2 ms</td></tr><tr><th>No indexes or hash tables</th><td>1,898,598</td><td>53.2 ms</td></tr><tr><th>None of the three</th><td>11,509,434</td><td>349 ms</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 id="index">Inside an index</h2>
+      <div class="fin">
+        <div class="fin-head"><p>An index is a tree of pages, each with a few entries in order. This is the real one, with pages cut down from 64 entries to 4 so you can see it. Looking something up means reading one page on each level. With 64 to a page, three levels are enough for 200,000 rows.</p></div>
+        <form class="fin-controls" id="tree-form">
+          <label class="chip tree-number">Number <input id="tree-number" type="number" min="0" max="999" step="1" value="57" inputmode="numeric" /></label>
+          <button type="submit" class="chip">Add it</button>
+          <button type="button" class="chip" data-do="find">Find it</button>
+          <button type="button" class="chip" data-do="remove">Take it out</button>
+          <button type="button" class="chip" data-do="ten">Add ten more</button>
+        </form>
+        <p class="lede" id="tree-says" aria-live="polite"></p>
+        <div class="tree-view" id="tree-view" tabindex="0" role="img" aria-label="The tree"></div>
+        <label class="fin-slider"><span>Earlier versions</span> <input type="range" id="tree-when" min="0" max="0" value="0" step="1" /> <output id="tree-version">now</output></label>
+        <p class="app-note">No page is ever changed. Adding a number copies the few pages above it and shares all the rest with the old tree, so every version is still there, whole. Undoing a transaction is just going back to the tree from before it.</p>
+      </div>
+
+      <h2 id="right">Is it right?</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p>SQLite is one of the most used databases there is, so it got the same questions: joins, subqueries, groups, windows and recursion, made up at random. <strong>After 400,000 of them, every answer matches.</strong></p>
+          <p>Getting there found three real bugs. Minus <code>NULL</code> came out as 0. <code>LIMIT 0 OFFSET 2</code> gave a row. And an index could swallow a condition it had nothing to do with, which showed up once in every 2,700 queries.</p>
+          <p>Then I broke the code on purpose in 48 places, to see whether the tests would notice. They caught 44. The other four can't change an answer.</p>
+        </div>
+      </div>
+
+      <h2 id="theirs">A bug in SQLite</h2>
+      <div class="fin">
+        <div class="fin-head"><p>This is one of those queries, cut down to something you can read. Order 1 used a code that doesn't exist, and order 2 left it blank. Neither should get a coupon.</p></div>
+        <div class="versus">
+          <pre class="sql" id="bug" tabindex="0" role="region" aria-label="The query"></pre>
+          <div class="fin-table">
+            <table>
+              <caption>What SQLite 3.50.4 and 3.53.4 say</caption>
+              <thead><tr><th>Order</th><th>Coupon</th><th>Off</th></tr></thead>
+              <tbody><tr><td>1</td><td>NULL</td><td>NULL</td></tr><tr><td>2</td><td>NULL</td><td>NULL</td></tr><tr class="bad"><td>2</td><td>2</td><td>20</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="fin-head">
+          <p>It matched two blanks, and in SQL a blank never equals anything, not even another blank. It also says order 2 has no coupon, so it's wrong whichever way you read it.</p>
+          <p>With no code to look up, SQLite skips the list of live coupons and writes down "no coupon". Then it falls into the end of the loop over that list, which is still open from order 1, and carries on with the next coupon. Without the index it gets this right.</p>
+        </div>
+        <div class="fin-controls"><button type="button" class="btn ghost" id="open-bug">Run it here instead</button></div>
+      </div>
+
+      <h2 id="all">Every function</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Pick one to run an example of it in the editor.</p></div>
+        <div class="functions" id="functions"></div>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>It guesses by trying</h3><p>To choose a plan it has to know roughly how many rows a condition keeps. So it tries the condition on 400 sample rows, whatever the condition is, and goes by that.</p></li>
+        <li><h3>Every order is considered</h3><p>Four tables can be joined in 24 orders. It builds up the cheapest one from smaller sets of tables, the way IBM's System R did in 1979, for up to nine tables.</p></li>
+        <li><h3>One row at a time</h3><p>A plan becomes a chain of functions, and each row goes through the whole chain before the next one starts. Nothing is stored unless it has to be, and a <code>LIMIT</code> stops everything at once.</p></li>
+        <li><h3>It remembers</h3><p>A subquery that depends on the row outside it would normally run again for every row. This one keeps the answer for each value it has seen.</p></li>
+        <li><h3>Mistakes are caught first</h3><p>Names and types are checked before any row is read. Misspell a column and it suggests the right one. Ask for amounts under <code>'lots'</code> and it tells you that's text, where SQLite would give you every row.</p></li>
+        <li><h3>What it leaves out</h3><p><code>RIGHT JOIN</code>, foreign keys, views, <code>RANGE</code> frames and saving to disk. It all lives in memory, so reloading the page puts the bank back.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/joinery">The source</a> is parse.js for the language, query.js for the planner, tree.js for the storage and bank.js for the bank. Everyone in it is made up. SQLite has nothing to do with this.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

@@ -1,13 +1,14 @@
-// Live deep zoom on the GPU. The view centre is a pair of doubles; its orbit is worked out
+// Live deep zoom on the GPU. The view centre is a pair of BigInts; its orbit is worked out
 // here in JavaScript and handed to the shader as a texture, and each pixel then follows only
-// its tiny difference from that orbit, in float32 (perturbation, see math.js). That reaches
-// about 10^12x, where plain float32 maths would turn to mush near 10^5x.
+// its tiny difference from that orbit, in float32 (perturbation, see math.js). Plain float32 maths
+// would turn to mush near 10^5x. Past 10^14x the differences carry an exponent too, down to 10^280x.
 // Nothing is ever read back from the GPU, ASCII mode included: waiting for it costs more than the maths.
 
-import { BAILOUT, FORMULAS, PALETTES, RAMPS, iterationsFor, jumpTable, placeIn, referenceOrbit } from './math.js';
+import { BAILOUT, FORMULAS, PALETTES, RAMPS, iterationsFor, jumpTable, num, placeIn, referenceOrbit } from './math.js';
 
 const ROW = 1024; // texels in a row of the orbit and jump textures
 const SHALLOW = 2e-6; // pixels wider than this need no reference orbit: float32 can place them
+const ABYSS = 1e-18; // in views with pixels narrower than this, the differences start out too small for float32
 const BINS = 2048; // of the escape-time histogram behind ASCII mode
 const MONO = 'ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, monospace';
 
@@ -58,10 +59,13 @@ ${!fold && !imag ? `
 // The deep Mandelbrot's loop. What holds the GPU up here is reading textures, not the sums, so it takes
 // steps in fours, or all at once where jumpTable() in math.js has a jump that's good for this d.
 // Point Z_1 is c itself; after it, texel 2j of the orbit holds Z_4j+2 and Z_4j+3, and 2j + 1 the next two.
-const JUMPING = `
+const jumping = (abyss) => `
   vec2 Z = vec2(0.0);
   int j = 0;
-  while (i < limit && squeeze > 1e-18 && !${OUT} && !${DARK}) {
+  float least = 1e-18;
+  float grown = 0.0; // log2 |dz_i / dz_1| from before squeeze was last set to 1
+  while (i < limit && squeeze > least && !${OUT} && !${DARK}) {
+    ${abyss ? FAR : ''}
     if (r2 < dd || i == 0) { // the start, or a rebase: step from 0 to Z_1
       squeeze *= 4.0 * r2;
       der = 2.0 * mul(z, der) + vec2(u_pixel.x, 0.0);
@@ -119,6 +123,79 @@ const JUMPING = `
     }
   }`;
 
+// While z or d is too small for float32 to square, d is kept as d * 2^e, and every turn is a jump from `far` in math.js.
+// That's how a view in the abyss starts out, and it happens again whenever a point comes back that close to 0.
+const FAR = `
+    if (i == 0 || dd < 1e-26 || r2 < 1e-26) {
+      vec2 start = (gl_FragCoord.xy - 0.5 * u_res) * u_unit + u_aside; // dc, over 2^u_exp
+      int e = 0, eZ = 0, m = 4 * j + 1;
+      grown += 0.5 * log2(squeeze);
+      if (i == 0) { // Z_1 is c, so the first difference is dc
+        d = start;
+        der = vec2(u_unit.x, 0.0);
+        e = u_exp;
+        Z = u_center;
+        i = 1;
+      }
+      do {
+        int k = max(-60, int(floatBitsToUint(max(abs(d.x), abs(d.y))) >> 23) - 127);
+        d *= two(-k);
+        der *= two(-k);
+        e += k;
+        z = Z * two(eZ - e) + d;
+        // the new d is d * 2^up + add * dc
+        vec2 slope, add;
+        int up, from = u_exp;
+        if (dot(z, z) < dot(d, d)) { // a rebase: step from 0 to Z_1
+          slope = 2.0 * z;
+          d = mul(z, z);
+          add = vec2(1.0, 0.0);
+          up = 2 * e;
+          grown += 0.5 * log2(dot(slope, slope)) + float(e);
+          Z = u_center;
+          eZ = 0;
+          m = 1;
+          i++;
+        } else {
+          int node = 4 * u_leaves + m - 1, n = 1;
+          float size = float(e) + 0.5 * log2(dot(d, d));
+          while ((node & 1) == 0 && size < texel(u_far, 2 * node + 3).x) { // the node above has a jump twice as long
+            node >>= 1;
+            n <<= 1;
+          }
+          vec4 ab = texel(u_far, 4 * node);
+          vec4 cz = texel(u_far, 4 * node + 1);
+          ivec4 by = ivec4(texel(u_far, 4 * node + 2));
+          int most = max(by.x, by.z + e); // A may be 0, or next to it
+          vec2 a = ab.xy * two(by.x - most);
+          vec2 cd = mul(cz.xy, d) * two(by.z + e - most);
+          slope = a + 2.0 * cd;
+          d = mul(a + cd, d);
+          add = ab.zw;
+          up = most + e;
+          from += by.y;
+          grown += 0.5 * log2(dot(slope, slope)) + float(most);
+          Z = cz.zw;
+          eZ = by.w;
+          m += n;
+          i += n;
+        }
+        e = max(up, from);
+        d = d * two(up - e) + mul(add, start) * two(from - e);
+        der = mul(slope, der) * two(up - e) + add * u_unit.x * two(from - e);
+      } while (i < limit && eZ < 10 && grown > -30.0 && (e < -40 || (m & 3) != 1));
+      j = m >> 2;
+      Z *= two(eZ);
+      d *= two(e);
+      der *= two(e);
+      z = Z + d;
+      r2 = dot(z, z);
+      dd = dot(d, d);
+      squeeze = 1.0;
+      least = exp2(min(100.0, -60.0 - 2.0 * grown));
+      continue;
+    }`;
+
 // One triangle over the whole target, made from the vertex numbers alone.
 const COVER = `${HEAD}
 void main() { gl_Position = vec4(float((gl_VertexID & 1) << 2) - 1.0, float((gl_VertexID & 2) << 1) - 1.0, 0.0, 1.0); }`;
@@ -128,12 +205,16 @@ void main() { gl_Position = vec4(float((gl_VertexID & 1) << 2) - 1.0, float((gl_
  * The deep ones follow the difference d from the reference orbit Z. The shallow ones are the same loop
  * with a reference that stays at 0, so that d is z itself and there's no texture to read.
  */
-function fractal({ fold, imag }, deep) {
+function fractal({ fold, imag }, deep, abyss = false) {
   const mandelbrot = !fold && !imag; // the only one with jumps, and with a derivative to shade by
   return `${HEAD}${PALETTE}
 uniform highp sampler2D u_orbit;
 uniform highp sampler2D u_jumps;
 uniform highp sampler2D u_limits;
+uniform highp sampler2D u_far;
+uniform vec2 u_unit; // u_pixel and u_offset over 2^u_exp, for views they're too small for
+uniform vec2 u_aside;
+uniform int u_exp;
 uniform int u_len;
 uniform int u_leaves;
 uniform int u_maxIter;
@@ -146,6 +227,7 @@ out vec4 outColor;
 
 // shifts, not % and /: integer division is slow on GPUs, and indices are never negative
 vec4 texel(highp sampler2D t, int k) { return texelFetch(t, ivec2(k & ${ROW - 1}, k >> ${Math.log2(ROW)}), 0); }
+float two(int e) { return uintBitsToFloat(uint(clamp(e + 127, 0, 254)) << 23); } // 2^e, or 0 when that's too small
 vec2 mul(vec2 a, vec2 b) { return vec2(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
 
 float diffabs(float c, float d) {
@@ -176,7 +258,7 @@ ${mandelbrot ? `
   }` : ''}
   // Once the steps have squeezed everything near z_1 together, the point is falling into a cycle: it's inside.
   // Just outside a cusp the squeeze reaches about i^-4 before the point gets away, so the limit stays clear of that.
-  ${mandelbrot && deep ? JUMPING : stepping(fold, imag, deep)}
+  ${mandelbrot && deep ? jumping(abyss) : stepping(fold, imag, deep)}
   if (!${OUT}${mandelbrot && deep ? ` && !${DARK}` : ''}) {
     outColor = vec4(0.0, 0.0, float(u_encode), 1.0);
     return;
@@ -272,7 +354,7 @@ void main() {
 }`;
 
 const PICTURES = ['picture 1', 'picture 2'];
-const TEXTURES = ['u_orbit', 'u_jumps', 'u_limits', 'u_grid', 'u_tally', 'u_ranks', 'u_glyphs', ...PICTURES]; // each keeps its own unit
+const TEXTURES = ['u_orbit', 'u_jumps', 'u_limits', 'u_far', 'u_grid', 'u_tally', 'u_ranks', 'u_glyphs', ...PICTURES]; // each keeps its own unit
 
 export class FractalRenderer {
   constructor(canvas) {
@@ -370,18 +452,23 @@ export class FractalRenderer {
    * Have a reference orbit for a view on the GPU, and the jumps along it. `reach` is how far the view's corners are
    * from its centre. Making them is most of what a frame asks of the processor, and any orbit nearby will do, so with
    * `slack` over 1 they're made for that much more and kept for the views that follow. Not for long, though: jumps
-   * made for too wide a view are shorter than they could be. Sets this.orbit, which says where it starts.
+   * made for too wide a view are shorter than they could be. The orbit itself is good for as long as it starts inside
+   * the view, and has the digits. Sets this.orbit, which says where that is.
    */
-  setOrbit({ re, im, formula }, maxIter, reach, slack) {
+  setOrbit({ re, im, formula }, maxIter, reach, slack, abyss = false) {
     const old = this.orbit;
-    const need = Math.hypot(re - old.re, im - old.im) + reach;
-    if (old.formula === formula && maxIter <= old.maxIter && need <= old.reach && need * slack ** 2 >= old.reach) return;
-    this.orbit = { re, im, formula, maxIter: maxIter + 50, reach: reach * slack };
-    const orbit = referenceOrbit(re, im, this.orbit.maxIter, formula);
+    const aside = old.formula === formula ? Math.hypot(num(re - old.re), num(im - old.im)) : Infinity;
+    const bits = Math.ceil(32 - Math.log2(reach));
+    const same = aside <= reach && maxIter <= old.maxIter && bits <= old.bits;
+    if (same && aside + reach <= old.reach && (aside + reach) * slack ** 2 >= old.reach && abyss === old.abyss) return;
+    this.orbit = same ? { ...old, abyss, reach: (aside + reach) * slack } : { re, im, formula, abyss, maxIter: Math.round(maxIter * 1.1) + 50, bits: Math.min(1000, bits + 64), reach: reach * slack };
+    if (!same) this.orbit.points = referenceOrbit(re, im, this.orbit.maxIter, formula, this.orbit.bits);
+    const orbit = this.orbit.points;
     this.len = orbit.length / 3;
     if (formula !== 'mandelbrot') return this.table('u_orbit', orbit, 3);
-    const { leaves, nodes, limits } = jumpTable(orbit, this.orbit.reach);
+    const { leaves, nodes, limits, far } = jumpTable(orbit, this.orbit.reach, abyss);
     this.leaves = leaves / 4;
+    if (abyss) this.table('u_far', far, 4);
     this.table('u_jumps', nodes, 4);
     this.table('u_limits', limits, 4);
     const pairs = new Float32Array((this.len - 2) * 2);
@@ -408,19 +495,28 @@ export class FractalRenderer {
     const name = view.formula in FORMULAS ? view.formula : 'mandelbrot';
     const pixel = view.width / W;
     const deep = pixel < SHALLOW;
-    const u = this.use(deep ? `${name} deep` : name, COVER, fractal(FORMULAS[name], deep));
+    const abyss = pixel < ABYSS && name === 'mandelbrot';
+    if (deep && name === 'mandelbrot' && !this.programs['mandelbrot abyss']) this.build('mandelbrot abyss', COVER, fractal(FORMULAS.mandelbrot, true, true)); // long before it's needed
+    const u = this.use(abyss ? 'mandelbrot abyss' : deep ? `${name} deep` : name, COVER, fractal(FORMULAS[name], deep));
     if (deep) {
-      this.setOrbit(view, maxIter, 0.5 * pixel * Math.hypot(W, H * aspect), encode ? 1.1 : 1);
+      this.setOrbit(view, maxIter, 0.5 * pixel * Math.hypot(W, H * aspect), abyss ? 8 : encode ? 1.1 : 1, abyss);
       gl.uniform1i(u.u_len, this.len);
       gl.uniform1i(u.u_leaves, this.leaves);
     }
     this.setPalette(u, view, cycle);
     gl.uniform1i(u.u_maxIter, maxIter);
     const { re, im } = deep ? this.orbit : view;
-    gl.uniform2f(u.u_center, re, im);
-    gl.uniform2f(u.u_offset, view.re - re, view.im - im);
+    const offset = [num(view.re - re), num(view.im - im)];
+    gl.uniform2f(u.u_center, num(re), num(im));
+    gl.uniform2f(u.u_offset, ...offset);
     gl.uniform2f(u.u_res, W, H);
     gl.uniform2f(u.u_pixel, pixel, FORMULAS[name].flip * pixel * aspect);
+    if (abyss) {
+      const e = Math.floor(Math.log2(pixel));
+      gl.uniform1i(u.u_exp, e);
+      gl.uniform2f(u.u_unit, pixel / 2 ** e, (pixel * aspect) / 2 ** e);
+      gl.uniform2f(u.u_aside, offset[0] / 2 ** e, offset[1] / 2 ** e);
+    }
     gl.uniform1i(u.u_encode, encode);
     gl.viewport(0, 0, W, H);
     gl.drawArrays(gl.TRIANGLES, 0, 3);

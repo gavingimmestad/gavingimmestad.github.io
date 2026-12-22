@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Would this have caught Silicon Valley Bank?</title>
+    <meta name="description" content="Silicon Valley Bank's filed accounts, run through a small interest rate risk model. It would have shown the problem a year before the bank failed." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="Would this have caught Silicon Valley Bank?" />
+    <meta property="og:description" content="Its own filed accounts, run through a small interest rate risk model, a year before it failed." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/svb.jpg" />
+    <meta property="og:image:alt" content="A line showing how much of the bank's equity two points on every rate would have taken" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../icon.svg" />
+    <link rel="stylesheet" href="../../site.css" />
+    <link rel="stylesheet" href="../../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app report">
+    <a class="skip" href="#deposits">Skip to the answer</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="For employers">
+        <a href="../">for employers</a>
+        <a href="./" aria-current="page">svb</a>
+        <a href="../validation/">validation</a>
+        <a href="../momentum/">momentum</a>
+        <a href="../proof/">proof</a>
+        <a href="../tour/">tour</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Case study · interest rate risk · real filings</p>
+        <h1>Would this have caught Silicon Valley Bank?</h1>
+        <p class="lede">Yes, a year early, from accounts anyone could read. I put what it filed for the end of 2021 through the model behind <a href="../../tenor/">tenor</a>. Two points on every interest rate would have taken <strong>a third of its equity, or more than half</strong>, depending on how long you think its deposits would stay. The sums were never the problem. The bank had a model too, and when it didn't like the answer it changed the model.</p>
+        <nav class="toc" aria-label="On this page"><a href="#bonds">Did it get the bonds right?</a><a href="#hole">The hole</a><a href="#instead">What the bank did instead</a><a href="#hedge">What a hedge would have cost</a><a href="#limits">What this can't see</a><a href="#sources">Sources</a></nav>
+      </div>
+
+      <section class="app-panel" id="deposits" aria-label="How long the deposits stay">
+        <p class="net-story" id="story" aria-live="polite"></p>
+        <div class="pair">
+          <figure class="chart" id="life">
+            <figcaption>What two points on every rate does to the bank's value, as a share of its equity on 31 December 2021<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>with the swap below</li><li><span class="key" style="--c: #9b7bff"></span>as it was</li></ul></figcaption>
+            <svg tabindex="0" aria-label="Loss of value against how long deposits stay on average. Arrow keys read it."></svg>
+            <div class="tip" hidden></div>
+          </figure>
+        </div>
+        <div class="app-bar sliders">
+          <label for="stay">Deposits stay, on average <output id="stay-out"></output><input type="range" id="stay" min="1" max="5" step="0.25" /></label>
+          <label for="swap">Swap for ten years: pay 1.52%, get the three-month rate <output id="swap-out"></output><input type="range" id="swap" min="0" max="30" step="1" /></label>
+        </div>
+        <div class="app-bar">
+          <button type="button" class="chip" data-stay="2">Basel's most for business deposits, 2 years</button>
+          <button type="button" class="chip" data-stay="3">What the bank's own number needs, 3 years</button>
+          <button type="button" class="chip" id="hedge-it">Add a $20bn swap</button>
+        </div>
+      </section>
+      <p class="app-note">Nobody knows how long a deposit will stay, and the whole answer turns on it. Basel lets a bank count on half its business deposits at most, for four years on average. Done exactly that way, the loss is 58% of equity. The bank's own figure was a loss of $5.7bn, according to <a href="https://www.nacdonline.org/all-governance/governance-resources/directorship-magazine/online-exclusives/silicon-valley-bank-key-takeaways-questions-board-risk-oversight/">a risk adviser writing for US company directors</a>. To get that from these accounts, every deposit has to stay three years. Either way it's far past the 15% where Basel has supervisors step in.</p>
+
+      <h2 id="bonds">Did it get the bonds right?</h2>
+      <div class="fin">
+        <div class="fin-head"><p>SVB filed what its bonds would fetch every quarter, so there's something to mark the model against. I used the settings of an example bank I'd already built: 30-year loans, 8% of them paid off early each year, and a fifth less when rates rise. I fixed those before I looked. Then I moved the rates to where they really went.</p><p>Four of the five quarters land within half a point. The last is 0.8 out. <strong>Some of that is luck:</strong> with 4% or 12% paid off early, the last one would have come out at −21.8% or −14.4%. What you can trust is the shape. Nearly all the damage was done by the end of September 2022.</p></div>
+        <figure class="chart" id="replay">
+          <figcaption>What the bonds held to maturity would fetch, against what they cost<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>the model</li><li><span class="key" style="--c: #9b7bff"></span>what the bank reported</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The model's loss on the bonds against the loss the bank reported, for five quarters. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <details class="fin-table" id="replay-table">
+          <summary>Show the numbers</summary>
+          <table><thead><tr><th>End of</th><th>Cost</th><th>Would fetch</th><th>Reported</th><th>The model</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="hole">The hole</h2>
+      <div class="fin">
+        <div class="fin-head"><p>A bank that says it'll hold a bond to the end can keep it in its accounts at what it cost. What it would fetch today goes in a note. So all through 2022 the balance sheet said about $16bn of equity, and the note next to it said something else. <strong>By 30 September 2022 the hole in those bonds was bigger than the whole bank's equity:</strong> $15.9bn against $15.5bn.</p></div>
+        <figure class="chart" id="gap">
+          <figcaption>Billions of dollars, before tax<ul class="legend"><li><span class="key" style="--c: #9b7bff"></span>equity in the accounts</li><li><span class="key" style="--c: #22a9d0"></span>loss on bonds held to maturity, in the notes</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The bank's equity against the unrealised loss on its bonds, for five quarters. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <details class="fin-table" id="gap-table">
+          <summary>Show the numbers</summary>
+          <table><thead><tr><th>End of</th><th>Equity</th><th>Loss in the notes</th><th>Loss as a share of equity</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="instead">What the bank did instead</h2>
+      <p class="app-note">The quotes are from <a href="https://www.federalreserve.gov/publications/files/svb-review-20230428.pdf">the Federal Reserve's own review</a> of how it supervised the bank.</p>
+      <ol class="timeline">
+        <li><strong>Since 2017</strong><p>It “had breached its long-term IRR limits on and off”. IRR is interest rate risk. Its risk committee was told. There's “no evidence” the full board was.</p></li>
+        <li><strong>1 March 2022</strong><p>It files its accounts for 2021. Everything in the chart above can be worked out from this day on.</p></li>
+        <li><strong>March 2022</strong><p>The Fed starts raising rates, and the bank starts taking off its hedges.</p></li>
+        <li><strong>April 2022</strong><p>It makes “a poorly supported change in assumption to increase the duration of its deposits”. The risk on the page goes down. “However, no risk had been taken off the balance sheet.”</p></li>
+        <li><strong>July 2022</strong><p>It takes off the rest of the hedges that protected its income from rising rates.</p></li>
+        <li><strong>30 September 2022</strong><p>The hole in its bonds is bigger than its equity.</p></li>
+        <li><strong>8 March 2023</strong><p>It sells $21bn of bonds, takes a $1.8bn loss, and says it needs $2.25bn from investors.</p></li>
+        <li><strong>9 March 2023</strong><p>It “lost over $40 billion in deposits” in a day, and expected over $100bn more to go the next morning.</p></li>
+        <li><strong>10 March 2023</strong><p>It's closed.</p></li>
+      </ol>
+
+      <h2 id="hedge">What a hedge would have cost</h2>
+      <div class="fin">
+        <div class="fin-head"><p>At the end of 2021 it could have swapped $20bn for ten years, paying 1.52% and getting the three-month rate, which was 0.06%. That takes the loss, if deposits stay three years, from 35% of its equity to under 15%.</p><p><strong>It would have cost $292m in the first year</strong> if rates had stayed where they were. That's 9% of what the bank made from interest in 2021, and I think it's the real reason nothing happened: the cost shows up in this year's profit, and the risk doesn't. By the end of September 2022 the same swap would have been worth about $3.6bn.</p><p>You can try it on a bank that hasn't failed yet. <a href="../../tenor/">In tenor</a> you have to keep the value safe and the income up at the same time.</p></div>
+      </div>
+
+      <h2 id="limits">What this can't see</h2>
+      <ul class="features">
+        <li><h3>A run</h3><p>The model says the bank was exposed. It doesn't say $40bn will leave in a day. About 94% of its deposits were uninsured, and that needs a different model, one about who your depositors are and who they talk to.</p></li>
+        <li><h3>Hindsight</h3><p>I knew how it ended. That's why the settings came from a bank I'd already made up, why I fixed them first, and why the misses are on the page.</p></li>
+        <li><h3>Detail</h3><p>Its loans go in as one loan that reprices every month, its debt as one seven-year bond, and its bonds as one 30-year pool and one five-year note. A bank would have each of them, one by one.</p></li>
+        <li><h3>One second-hand number</h3><p>The $5.7bn isn't in anything I could read first-hand. If it's wrong, the three years is wrong. The rest comes from the filings.</p></li>
+        <li><h3>Whose line</h3><p>15% is Basel's, and it's a share of Tier 1 capital, which was a little less than its equity. US regulators don't set a number. They ask each bank to set its own limits, and this one's kept being broken.</p></li>
+        <li><h3>Checked in Python</h3><p>The page's sums and <a href="https://github.com/gavingimmestad/bank-alm">bank-alm</a>'s agree on every quarter, and the tests on the site hold them to it.</p></li>
+      </ul>
+
+      <h2 id="sources">Sources</h2>
+      <ul class="sources">
+        <li>SVB Financial Group's annual and quarterly accounts, from <a href="https://data.sec.gov/api/xbrl/companyfacts/CIK0000719739.json">the SEC's data service</a>.</li>
+        <li>US Treasury, <a href="https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve&amp;field_tdr_date_value=2022">daily par yield curve rates</a>, on the last trading day of each quarter.</li>
+        <li>Federal Reserve, <a href="https://www.federalreserve.gov/publications/files/svb-review-20230428.pdf">Review of the Federal Reserve's Supervision and Regulation of Silicon Valley Bank</a>, 28 April 2023.</li>
+        <li>Basel Committee, <a href="https://www.bis.org/publications/201604-standards-interest-rate-risk-banking-book.pdf">Interest rate risk in the banking book</a>, April 2016, for the shock, the 15% and the caps on deposits.</li>
+        <li>Federal Reserve, <a href="https://www.federalreserve.gov/supervisionreg/srletters/sr1001.htm">SR 10-1, Interagency Advisory on Interest Rate Risk</a>, January 2010.</li>
+        <li>The numbers as I typed them in, and the model's settings: <a href="https://github.com/gavingimmestad/gavingimmestad.github.io/blob/main/work/svb/filed.js">filed.js</a>.</li>
+      </ul>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">For employers</a> · <a href="../../">Back to the site</a></p></footer>
+  </body>
+</html>

@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>The one-minute tour</title>
+    <meta name="description" content="Eight finance projects, one to a screen, each running live on your device. It takes about a minute." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="The one-minute tour" />
+    <meta property="og:description" content="Eight finance projects, one to a screen, each running live. Made for a phone." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/tour.jpg" />
+    <meta property="og:image:alt" content="Three phone screens from the tour, each with a live program and a sentence about it" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../icon.svg" />
+    <link rel="stylesheet" href="../../site.css" />
+    <link rel="stylesheet" href="../../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="tour">
+    <header class="nav scrolled">
+      <a class="brand" href="../../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <a class="leave" href="../">for employers</a>
+    </header>
+    <main>
+      <section class="stop" id="start">
+        <ol class="ticks">
+          <li><a href="#exchange">A stock exchange</a></li>
+          <li><a href="#banks">Forty banks that owe each other money</a></li>
+          <li><a href="#rates">A bank that rising rates would hurt</a></li>
+          <li><a href="#svb">Silicon Valley Bank</a></li>
+          <li><a href="#loan">A $6m loan</a></li>
+          <li><a href="#winners">Eighty years of chasing winners</a></li>
+          <li><a href="#sheet">A spreadsheet</a></li>
+          <li><a href="#checks">Nine checks on the sums</a></li>
+        </ol>
+        <div class="stop-text">
+          <p class="eyebrow">Best on a phone</p>
+          <h1>Eight projects in about a minute</h1>
+          <p>One to a screen. Everything that moves is a program running on your device right now, not a video. Scroll, or tap Next.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#exchange">Start</a></p>
+      </section>
+
+      <section class="stop" id="exchange">
+        <div class="live" aria-hidden="true"><canvas data-live="matchbook"></canvas></div>
+        <div class="stop-text">
+          <p class="eyebrow">1 of 8 · matchbook</p>
+          <h2>A stock exchange</h2>
+          <p>Simulated traders send orders and it matches them the way a real exchange does. In a laptop's browser it gets through <strong>17 million a second</strong>.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#banks">Next</a><a href="../../matchbook/">Trade on it</a></p>
+      </section>
+
+      <section class="stop" id="banks">
+        <div class="live" aria-hidden="true"><canvas data-live="contagion"></canvas></div>
+        <div class="stop-text">
+          <p class="eyebrow">2 of 8 · contagion</p>
+          <h2>Forty banks that owe each other money</h2>
+          <p>Knock over a big one, and <strong>57% of the time</strong> it takes all 39 others with it. Then you can try eight ways to stop that.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#rates">Next</a><a href="../../contagion/">Knock one over</a></p>
+      </section>
+
+      <section class="stop" id="rates">
+        <div class="live" aria-hidden="true"><canvas data-live="tenor"></canvas></div>
+        <div class="stop-text">
+          <p class="eyebrow">3 of 8 · tenor</p>
+          <h2>A bank that rising rates would hurt</h2>
+          <p>Two points on every rate would cost it 41% of its capital. You can swap, sell or borrow, and <strong>9 plans in 2,013</strong> keep it inside both its limits.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#svb">Next</a><a href="../../tenor/">Find one</a></p>
+      </section>
+
+      <section class="stop" id="svb">
+        <div class="live" aria-hidden="true"><canvas data-live="svb"></canvas></div>
+        <div class="stop-text">
+          <p class="eyebrow">4 of 8 · a real one</p>
+          <h2>Silicon Valley Bank, from its own filings</h2>
+          <p>The same model, given the accounts it filed for 2021. It fails the test a year before the bank failed. By September 2022, losses it hadn't booked were <strong>bigger than all its equity</strong>.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#loan">Next</a><a href="../svb/">Read the story</a></p>
+      </section>
+
+      <section class="stop" id="loan">
+        <div class="live" aria-hidden="true"><canvas data-live="covenant"></canvas></div>
+        <div class="stop-text">
+          <p class="eyebrow">5 of 8 · covenant</p>
+          <h2>Would you lend this company $6m?</h2>
+          <p>Each square is one way the next few years could go. On the terms it asked for, <strong>18% of them end in default</strong>. On better terms it's 9%, at the same rate.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#winners">Next</a><a href="../../covenant/">Set the terms</a></p>
+      </section>
+
+      <section class="stop" id="winners">
+        <div class="live" aria-hidden="true"><canvas data-live="ballast"></canvas></div>
+        <div class="stop-text">
+          <p class="eyebrow">6 of 8 · ballast</p>
+          <h2>Was chasing winners just luck?</h2>
+          <p>Over eighty years it turned $1 into about $67,000. An even split made $5,900. I shuffled history 1,000 times and <strong>not one shuffle</strong> gave it that big a lead.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#sheet">Next</a><a href="../momentum/">Read the note</a></p>
+      </section>
+
+      <section class="stop" id="sheet">
+        <div class="live sheet" data-live="recalc" aria-hidden="true"></div>
+        <div class="stop-text">
+          <p class="eyebrow">7 of 8 · recalc</p>
+          <h2>A spreadsheet that shows its working</h2>
+          <p>Pick a cell and it explains the sum, piece by piece. It gives Microsoft Excel's answer on <strong>1,189 of 1,200</strong> formulas, and I can tell you about the other 11.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#checks">Next</a><a href="../../recalc/">Open it</a></p>
+      </section>
+
+      <section class="stop" id="checks">
+        <ul class="ticks">
+          <li data-check="basel">The Basel Committee's answers</li>
+          <li data-check="svb">Silicon Valley Bank's filings</li>
+          <li data-check="excel">Microsoft Excel</li>
+          <li data-check="hull">John Hull's textbook</li>
+          <li data-check="weights">scipy</li>
+          <li data-check="bank">The same bank in Python</li>
+          <li data-check="curve">The price of eleven bonds</li>
+          <li data-check="exchange">A slower exchange</li>
+          <li data-check="chain">Sums small enough for paper</li>
+        </ul>
+        <div class="stop-text">
+          <p class="eyebrow">8 of 8 · proof</p>
+          <h2>Marked on your device, just now</h2>
+          <p id="marked" aria-live="polite">Checking all of it against answers from somewhere else…</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="#end">Next</a><a href="../proof/">See the numbers</a></p>
+      </section>
+
+      <section class="stop" id="end">
+        <div class="stop-text">
+          <p class="eyebrow">That's the minute</p>
+          <h2>If you have five more</h2>
+          <p><a href="../">The page for employers</a> sorts all of this by job: treasury, lending, model risk and markets.</p>
+          <p><a href="../svb/">The Silicon Valley Bank study</a> is the one to read first.</p>
+          <p><a href="https://github.com/gavingimmestad">The code</a> is on GitHub, with its tests.</p>
+        </div>
+        <p class="stop-links"><a class="btn primary" href="../">For employers</a><a href="#start">Start again</a></p>
+      </section>
+    </main>
+  </body>
+</html>

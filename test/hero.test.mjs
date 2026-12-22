@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { FractalRenderer } from '../js/fractal.js';
 import { Pacer } from '../js/hero.js';
-import { iterationsFor } from '../js/math.js';
+import { fix, iterationsFor, num } from '../js/math.js';
 
 /**
  * Frames on a screen refreshing every `vsync` ms, with a GPU that needs `fixed` ms a frame and `each` ns a pixel.
@@ -72,11 +72,12 @@ test('ASCII frames share an orbit for a while, but only one that reaches all the
   const frames = 1000;
   for (let k = 0; k < frames; k++) {
     const reach = 1e-6 * 0.995 ** (k < 600 ? k : 1200 - k); // in, and back out, with the centre drifting all the while
-    const [re, im, maxIter] = [-0.7436 + 0.3 * reach, 0.1318, iterationsFor(2 * reach)];
+    const [re, im, maxIter] = [fix(-0.7436) + fix(0.3 * reach), fix(0.1318), iterationsFor(2 * reach)];
     renderer.setOrbit({ re, im, formula: 'mandelbrot' }, maxIter, reach, 1.1);
     const { orbit } = renderer;
-    assert.ok(Math.hypot(re - orbit.re, im - orbit.im) + reach <= orbit.reach && maxIter <= orbit.maxIter, `frame ${k}`);
-    assert.ok(orbit.reach < 1.3 * reach, `frame ${k} has jumps made for a view ${orbit.reach / reach} times as wide`);
+    assert.ok(Math.hypot(num(re - orbit.re), num(im - orbit.im)) + reach <= orbit.reach && maxIter <= orbit.maxIter, `frame ${k}`);
+    // it may start anywhere in the view, so twice the reach and the slack on top: measured, that costs the GPU nothing
+    assert.ok(orbit.reach < 2.5 * reach, `frame ${k} has jumps made for a view ${orbit.reach / reach} times as wide`);
   }
   assert.ok(made < frames / 15, `${made} orbits for ${frames} frames`);
 });

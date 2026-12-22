@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Proof: nine checks, run on your device</title>
+    <meta name="description" content="The programs on this site, marked against the Basel Committee, Microsoft Excel, a textbook, scipy and a bank's own filings. It runs when you open the page." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="Don't take my word for it" />
+    <meta property="og:description" content="Nine checks against answers that came from somewhere else, run on your device when you open the page." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/proof.jpg" />
+    <meta property="og:image:alt" content="A list of nine checks, each with a tick" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../icon.svg" />
+    <link rel="stylesheet" href="../../site.css" />
+    <link rel="stylesheet" href="../../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app report">
+    <a class="skip" href="#checks">Skip to the checks</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="For employers">
+        <a href="../">for employers</a>
+        <a href="../svb/">svb</a>
+        <a href="../validation/">validation</a>
+        <a href="../momentum/">momentum</a>
+        <a href="./" aria-current="page">proof</a>
+        <a href="../tour/">tour</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Nine checks · on your device · just now</p>
+        <h1>Don't take my word for it</h1>
+        <p class="lede">Anyone can put a chart on a website. So when you opened this page, it took the programs behind the others and marked them against answers that came from somewhere else: the Basel Committee, Microsoft Excel, a textbook, a bank's own filings. Open a line to see the numbers.</p>
+        <nav class="toc" aria-label="On this page"><a href="#checks">The checks</a><a href="#limits">What this doesn't prove</a><a href="#rest">Run the rest yourself</a></nav>
+      </div>
+
+      <section class="app-panel checks" id="checks" aria-label="The nine checks">
+        <p class="net-story" id="story" aria-live="polite">Starting…</p>
+        <div class="app-bar sliders">
+          <label for="mistake">Now make every answer of mine too big by <output id="mistake-out">nothing</output><input type="range" id="mistake" min="0" max="5" value="0" /></label>
+        </div>
+        <details data-check="basel">
+          <summary><span class="mark" aria-hidden="true"></span><b>What a loan needs behind it</b><small>against the Basel Committee's own answers</small><output></output></summary>
+          <p>Basel published worked answers with its capital formula, so that anyone can check theirs. All six have to match to the last decimal it printed. <a href="../../covenant/">covenant</a> prices a loan with this. The answers are in <a href="https://www.bis.org/bcbs/irbriskweight.pdf">its explanatory note</a> (PDF).</p>
+        </details>
+        <details data-check="svb">
+          <summary><span class="mark" aria-hidden="true"></span><b>What Silicon Valley Bank's bonds lost</b><small>against what the bank filed with the SEC</small><output></output></summary>
+          <p>This is the one check against the real world, so it won't be exact. A quarter counts if the model lands within one percentage point of what the bank reported. The whole story is in <a href="../svb/">the case study</a>.</p>
+        </details>
+        <details data-check="excel">
+          <summary><span class="mark" aria-hidden="true"></span><b>A spreadsheet</b><small>against Microsoft Excel</small><output></output></summary>
+          <p>Excel answered 1,200 formulas, most of them random. <a href="../../recalc/">recalc</a> agrees on 1,189. I know why the other 11 differ: nine times Excel gives up looking for an interest rate and recalc finds it, and twice Excel drops the digits after the fifteenth. Those come first in the table.</p>
+        </details>
+        <details data-check="hull">
+          <summary><span class="mark" aria-hidden="true"></span><b>What an option is worth</b><small>against John Hull's textbook</small><output></output></summary>
+          <p>His example is a $42 share and the right to buy or sell it at $40 in six months, with interest at 10% and volatility at 20%. The book says $4.76 and $0.81. I put the same numbers into the option sheet in <a href="../../recalc/">recalc</a>.</p>
+        </details>
+        <details data-check="weights">
+          <summary><span class="mark" aria-hidden="true"></span><b>How to split money between assets</b><small>against scipy, the standard maths library for Python</small><output></output></summary>
+          <p><a href="../../ballast/">ballast</a> has its own maths for this, written to be fast. scipy got the same returns and a general-purpose optimiser. Every holding has to match to a ten-thousandth of a percent. The table shows each portfolio's three biggest.</p>
+        </details>
+        <details data-check="bank">
+          <summary><span class="mark" aria-hidden="true"></span><b>What a jump in rates does to a bank</b><small>against the same sums in Python</small><output></output></summary>
+          <p><a href="../../tenor/">tenor</a> is JavaScript and <a href="https://github.com/gavingimmestad/bank-alm">bank-alm</a> is Python, and they share no code. Both work out four versions of a bank: its value under Basel's six shocks, a year's income, and what four moves in rates do to that income. That's 44 answers, and they have to agree to one part in a billion. Both programs are mine, though, so if I've misunderstood something it's wrong in both.</p>
+        </details>
+        <details data-check="curve">
+          <summary><span class="mark" aria-hidden="true"></span><b>What money is worth later</b><small>against the price of the bonds it came from</small><output></output></summary>
+          <p>A bond that pays the going rate has to be worth exactly 100. If any of the eleven on the yield curve in <a href="../../tenor/">tenor</a> isn't, the curve is wrong and so is everything built on it.</p>
+        </details>
+        <details data-check="exchange">
+          <summary><span class="mark" aria-hidden="true"></span><b>A stock exchange</b><small>against a slow, obvious one</small><output></output></summary>
+          <p><a href="../../matchbook/">matchbook</a> stores its orders in a way that's built for speed, which is easy to get wrong. The slow one keeps a plain list and sorts it before every trade, which is hard to get wrong. Both get the same 10,000 random orders. Every trade has to match: the price, how many shares, and whose orders met.</p>
+        </details>
+        <details data-check="chain">
+          <summary><span class="mark" aria-hidden="true"></span><b>A chain of failing banks</b><small>against sums small enough for paper</small><output></output></summary>
+          <p>Bank A owes B $50, and B owes C $40. A has $100 of loans, owes its depositors $45, and loses $70 of those loans. That leaves it $30, which all goes to depositors, who are still $15 short. B gets nothing from A, so it has $20 to pay the $40 it owes. C gets $20, and once its own depositors are paid it has $5 left. <a href="../../contagion/">contagion</a> has to say the same.</p>
+        </details>
+      </section>
+      <p class="app-note">The slider is there because a check that can't fail proves nothing. Five of these notice a mistake of one part in a million. The hardest to wake are the textbook, which only prints cents, and the real bank, which no model gets exactly right.</p>
+
+      <h2 id="limits">What this doesn't prove</h2>
+      <ul class="features">
+        <li><h3>That the models are right about the world</h3><p>This only shows that the sums are done properly. A perfect sum can sit on a bad assumption, and <a href="../validation/">the validation report</a> goes looking for mine.</p></li>
+        <li><h3>That every answer is somebody else's</h3><p>The Python bank and the slow exchange are mine too. They share no code with what they check, but they're still my reading of the problem.</p></li>
+        <li><h3>That the saved answers are honest</h3><p>Excel and Python can't run on this page, so it reads what they said earlier. The scripts that asked them are in <a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/tools">tools</a>, and you can ask again.</p></li>
+      </ul>
+
+      <h2 id="rest">Run the rest yourself</h2>
+      <div class="fin">
+        <div class="fin-head"><p>These nine are a sample. The other tests cover the programs in more detail. They also read these pages and compare the numbers in the text with the code, so that one can't change without the other. You need Node 22 or newer and nothing else:</p><p><code>git clone https://github.com/gavingimmestad/gavingimmestad.github.io</code><br /><code>cd gavingimmestad.github.io</code><br /><code>npm test</code></p><p>The <a href="../models.xlsx">Excel workbook</a> has a sheet of its own that compares it with the code.</p></div>
+      </div>
+    </main>
+
+    <footer class="footer"><p><a href="../">For employers</a> · <a href="../../">Back to the site</a></p></footer>
+  </body>
+</html>

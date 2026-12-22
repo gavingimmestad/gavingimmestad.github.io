@@ -147,7 +147,7 @@ export function lineChart(figure, o) {
   if (o.hline) {
     const y = sy(o.hline.y);
     el(svg, 'line', { class: o.hline.className ?? 'threshold', x1: m.left, x2: width - m.right, y1: y, y2: y });
-    el(svg, 'text', { class: 'marker-label', x: width - m.right, y: y - 6, 'text-anchor': 'end' }, o.hline.label);
+    el(svg, 'text', { class: 'marker-label', x: o.hline.start ? m.left + 4 : width - m.right, y: y - 6, 'text-anchor': o.hline.start ? 'start' : 'end' }, o.hline.label);
   }
   for (const s of o.series) {
     // a step line holds each value until the next x, for things that change in jumps

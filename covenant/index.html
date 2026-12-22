@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>covenant · decide a business loan</title>
+    <meta name="description" content="A company wants $6 million. Change the deal until it keeps all six of the bank's rules, then print the credit memo." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="covenant" />
+    <meta property="og:description" content="A company wants $6 million. It passes the test everyone quotes, and it still shouldn't get the loan it asked for." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/covenant.jpg" />
+    <meta property="og:image:alt" content="A loan checked against six rules, beside a chart of what it can pay if sales fall" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app memos">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="./" aria-current="page">covenant</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Banking · lending · zero dependencies</p>
+        <h1>covenant</h1>
+        <p class="lede">Halyard Packaging folds cartons for food makers, and it wants <strong>$6 million over seven years</strong> to buy its building and new machines. It makes 1.29 times what it would owe, and the bank only asks for 1.25. So why say no? Change the deal until it keeps all six rules, then print the credit memo.</p>
+        <nav class="toc" aria-label="On this page"><a href="#memo">The memo</a><a href="#rate">What the rate pays for</a><a href="#lives">Twenty thousand lives</a><a href="#why">Why not as asked</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The loan">
+        <p class="net-story" id="story" aria-live="polite"></p>
+        <div class="fin-charts two pair">
+          <div class="rules" id="rules">
+            <table>
+              <thead><tr><th>The bank's rules</th><th>This loan</th><th>Rule</th><th><span class="visually-hidden">Kept?</span></th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <figure class="chart" id="sales">
+            <figcaption>What it makes for each dollar it owes that year, if sales change<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>this loan</li><li><span class="key" style="--c: #9b7bff"></span>as it asked</li></ul></figcaption>
+            <svg tabindex="0" aria-label="How many times the company's cash covers its payments, against the change in its sales. Arrow keys read it."></svg>
+            <div class="tip" hidden></div>
+          </figure>
+        </div>
+        <div class="app-bar sliders levers">
+          <label for="amount">Lend <output id="amount-out"></output><input type="range" id="amount" min="3000" max="6500" step="250" /></label>
+          <label for="years">Over <output id="years-out"></output><input type="range" id="years" min="3" max="10" step="1" /></label>
+          <label for="price">At <output id="rate-out"></output><input type="range" id="price" min="4.5" max="8" step="0.25" /></label>
+          <label for="keep">Cash it must hold before its owners take any out <output id="keep-out"></output><input type="range" id="keep" min="1300" max="2500" step="200" /></label>
+        </div>
+        <div class="app-bar">
+          <button type="button" class="chip" id="reset">What it asked for</button>
+          <button type="button" class="chip" id="solve">Show me one that works</button>
+          <span class="gap"></span>
+          <a class="chip" href="#memo">Read the memo</a>
+        </div>
+      </section>
+      <p class="app-note">The company and the bank are made up, and so are the bank's rules, though they're ordinary ones. Every change runs the life of the loan 20,000 times on your own device.</p>
+
+      <h2 id="memo">The memo</h2>
+      <article class="memo" id="paper"></article>
+      <div class="fin-controls memo-controls"><button type="button" class="chip" id="print">Print it, or save it as a PDF</button></div>
+
+      <h2 id="rate">What the rate pays for</h2>
+      <div class="fin">
+        <div class="fin-head"><p>A bank borrows the money it lends, pays people to look after the loan, loses some of it now and then, and has to put its owners' money behind it in case it loses a lot. The rate has to cover all four.</p><p id="rate-about"></p></div>
+        <figure class="chart" id="parts">
+          <figcaption>What this loan has to charge, a year</figcaption>
+          <svg aria-label="The four things the interest rate has to pay for, and their total, against the rate on the table"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+      </div>
+
+      <h2 id="lives">Twenty thousand lives</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Each run gives the company's sales a random year, then another, and carries on from wherever they've got to. It builds up the cash it promised to keep. The year it can't pay, it has failed, and the bank sells the building and the machines.</p><p id="lives-about"></p></div>
+        <figure class="chart" id="failed">
+          <figcaption>The chance it has failed by the end of each year<ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>this loan</li><li><span class="key" style="--c: #9b7bff"></span>as it asked</li></ul></figcaption>
+          <svg tabindex="0" aria-label="The chance the company has failed by the end of each year. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <details class="fin-table" id="failed-table">
+          <summary>Show the numbers</summary>
+          <table><thead><tr><th>By the end of year</th><th>This loan</th><th>As it asked</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="why">Why not as asked</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p>Cover is the test everyone quotes, and it only looks at one year. What matters is how far things can slip. Halyard's wages, rent and power cost it the same whatever it sells, so <strong>a 10% fall in sales takes 29% off its profit</strong>. Over seven years, a 6.5% fall is enough to leave it short.</p>
+          <p>Spreading the loan over ten years fixes that, and it's the only thing that does: to lend the whole $6 million over nine years or fewer, no rate on the slider keeps all six rules. It isn't free. The machines wear out faster than the loan is paid off, so if it does fail, the bank loses 21% of what it's owed instead of 8%. It fails less often and loses more when it does.</p>
+          <p>Charging more doesn't make it safer either. At 6.5% the bank earns more on paper, but the payments go up, the room for a bad year drops under 10%, and the loan breaks a rule again. Some of the risk comes from the price.</p>
+        </div>
+        <details class="fin-table" id="ways" open>
+          <summary>Four versions of the deal</summary>
+          <table><thead><tr><th>Deal</th><th>Room for sales to fall</th><th>Chance it fails, a year</th><th>Lost if it does</th><th>Rate it needs</th><th>Rules</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>Can it pay?</h3><p>Sales, less materials, less the costs that don't move, less tax and upkeep, over everything it owes its lenders that year. Lenders call it debt service coverage. Then the page finds the fall in sales that takes it to exactly one.</p></li>
+        <li><h3>How likely is it to fail?</h3><p>Most banks look up a rating. Here the chance comes out of the company's own accounts: 20,000 lives of the loan, with sales swinging about 5% a year.</p></li>
+        <li><h3>What a bad year costs</h3><p>The bank keeps enough capital for a one-in-a-thousand year, by Basel's formula. It's the one in <a href="https://github.com/gavingimmestad/credit-risk">credit-risk</a>, and it matches all six examples Basel published. Most US banks don't use it. They hold a flat 8% or more, which would make this loan dearer.</p></li>
+        <li><h3>Set aside on day one</h3><p>US accounting rules make a bank book the losses it expects over the whole life of a loan on the day it makes it. The memo gives that number too.</p></li>
+        <li><h3>The covenants</h3><p>A covenant is a promise in the loan agreement. Holding $2.5m of cash before the owners are paid costs Halyard nothing in a good year, and it cuts the chance of failing by a third.</p></li>
+        <li><h3>What it leaves out</h3><p>One borrower, one kind of bad luck. There's no recession that hits every loan at once, no owner's guarantee, no management to meet. A person has to do that part.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/covenant">The source</a> is engine.js for the company, the simulation and the price, and app.js for this page.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

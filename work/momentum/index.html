@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Was momentum luck?</title>
+    <meta name="description" content="A two-page research note. Buying last year's best industries beat an even split for fifty years, and then it stopped. Three tests for luck, and what I'd do." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="Was momentum luck?" />
+    <meta property="og:description" content="Buying last year's best industries beat an even split for fifty years, and then it stopped. A two-page research note." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/momentum.jpg" />
+    <meta property="og:image:alt" content="A line that climbs until 1999 and then goes flat for twenty years" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../icon.svg" />
+    <link rel="stylesheet" href="../../site.css" />
+    <link rel="stylesheet" href="../../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app report">
+    <a class="skip" href="#lead">Skip to the note</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="For employers">
+        <a href="../">for employers</a>
+        <a href="../svb/">svb</a>
+        <a href="../validation/">validation</a>
+        <a href="./" aria-current="page">momentum</a>
+        <a href="../proof/">proof</a>
+        <a href="../tour/">tour</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Research note · December 2026</p>
+        <h1>Was momentum luck?</h1>
+        <p class="lede">Every month since 1946, buy the six American industries that did best over the year before. After costs, $1 became about $67,000. Splitting it evenly across all thirty made about $5,900. <strong>I don't think that was luck. I don't think it's still there either</strong>, and I wouldn't put money on it.</p>
+        <nav class="toc" aria-label="On this page"><a href="#luck">Three tests for luck</a><a href="#costs">What trading costs it</a><a href="#do">What I'd do</a><a href="#sources">Sources</a><a href="was-momentum-luck.pdf">PDF, two pages</a><a href="../../ballast/">Try it yourself</a></nav>
+      </div>
+
+      <div class="fin" id="lead">
+        <figure class="chart" id="ratio">
+          <figcaption>Momentum's money for each dollar the even split made, after costs</figcaption>
+          <svg tabindex="0" aria-label="Momentum's money divided by the even split's, at the end of each year from 1946 to 2026. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="fin-head"><p>By the end of 1999 momentum had 8.9 times the even split's money. Twenty years later it had 8.7 times. It had one more good run, from 2020 to 2022, and has given some of it back. The paper that made industry momentum well known came out in August 1999.</p></div>
+      </div>
+
+      <h2 id="luck">Three tests for luck</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p><strong>Shuffle history.</strong> I dealt the same 80 years of months out in a random order, 1,000 times. That keeps every crash and breaks any pattern from one month to the next. Momentum's real lead in Sharpe ratio, which is what it made for each unit of risk, was 0.14. The best of the 1,000 shuffles was 0.03. So it was using something real.</p>
+          <p><strong>Count the tries.</strong> I ran 48 versions of these methods. If none of them were truly any better than an even split, the best of 48 would still look this good about 1 time in 11. That isn't strong enough to bet on.</p>
+          <p><strong>Split it at the paper.</strong> Nearly all of the lead came before it was published.</p>
+        </div>
+        <div class="fin-table" id="split">
+          <table>
+            <thead><tr><th></th><th>Momentum, to 1999</th><th>Even split</th><th>Momentum, since</th><th>Even split</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 id="costs">What trading costs it</h2>
+      <div class="fin">
+        <div class="fin-head"><p>It sells and buys five times its own value a year, so everything depends on what a trade costs. The numbers above charge 0.25%. At three-quarters of a percent the whole lead has gone, and before 1975, when brokers charged fixed commissions, a trade could easily cost more than that.</p></div>
+        <figure class="chart" id="cost">
+          <figcaption>Momentum's lead in Sharpe ratio, by the cost of a trade</figcaption>
+          <svg aria-label="Momentum's lead in Sharpe ratio at five costs, from nothing to one percent a trade"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+      </div>
+
+      <h2 id="do">What I'd do</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p><strong>Hold the even split, or something close to it.</strong> It trades a third of its value a year, needs no forecasts, and beat the textbook portfolio by a wide margin.</p>
+          <p>I'd look at momentum again if three things were true: trades cost well under 0.25%, the account doesn't owe tax each time it sells, and whoever owns the money would sit through twenty years of nothing. I'd want to see it work on something I haven't already looked at, too, like another country's industries.</p>
+          <p><strong>What this leaves out.</strong> Taxes. How hard it was to buy a whole industry before there were funds for it. Everything outside the US. And I'd read the paper before I ran the test, so I knew where to look.</p>
+        </div>
+      </div>
+
+      <h2 id="sources">Sources</h2>
+      <ul class="sources">
+        <li>Kenneth French, <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">30 industry portfolios</a>, July 1946 to October 2026. Each month looks only at the twelve before it.</li>
+        <li>Moskowitz and Grinblatt, <a href="https://ideas.repec.org/a/bla/jfinan/v54y1999i4p1249-1290.html">Do industries explain momentum?</a>, Journal of Finance, 1999.</li>
+        <li>White, A reality check for data snooping, Econometrica, 2000, for counting the tries.</li>
+        <li>McLean and Pontiff, <a href="https://econpapers.repec.org/RePEc:bla:jfinan:v:71:y:2016:i:1:p:5-32">Does academic research destroy stock return predictability?</a>, Journal of Finance, 2016. They found the same thing across 97 published ideas: the returns shrink once everyone knows.</li>
+        <li>The code runs in your browser at <a href="../../ballast/">ballast</a>, and a separate Python version came to the same money.</li>
+      </ul>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. It's a study, not advice. <a href="../">For employers</a> · <a href="../../">Back to the site</a></p></footer>
+  </body>
+</html>

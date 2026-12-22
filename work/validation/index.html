@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Validation report: the credit-risk portfolio model</title>
+    <meta name="description" content="A model validation report in the shape the 2026 US guidance asks for: a second method, 41 years of real loan losses, and five findings." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="Validation report: the credit-risk portfolio model" />
+    <meta property="og:description" content="I tried to break my own credit model. A second method, 41 years of real losses, five findings." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/validation.jpg" />
+    <meta property="og:image:alt" content="Bars showing how far the one-in-a-thousand loss moves when each assumption changes" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../../icon.svg" />
+    <link rel="stylesheet" href="../../site.css" />
+    <link rel="stylesheet" href="../../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app report">
+    <a class="skip" href="#summary">Skip to the report</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="For employers">
+        <a href="../">for employers</a>
+        <a href="../svb/">svb</a>
+        <a href="./" aria-current="page">validation</a>
+        <a href="../momentum/">momentum</a>
+        <a href="../proof/">proof</a>
+        <a href="../tour/">tour</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Model validation report · December 2026</p>
+        <h1>I tried to break my own credit model</h1>
+        <p class="lede"><a href="https://github.com/gavingimmestad/credit-risk">credit-risk</a> works out how much a bank's loan book could lose in a one-in-a-thousand year. This report tests it the way US bank regulators asked for in April 2026, under the same headings. <strong>The sums are right. Two of the assumptions aren't safe.</strong></p>
+        <nav class="toc" aria-label="On this page"><a href="#findings">Findings</a><a href="#concept">1. Conceptual soundness</a><a href="#outcomes">2. Outcomes analysis</a><a href="#hangs">3. What the answer hangs on</a><a href="#monitoring">4. Ongoing monitoring</a><a href="#gaps">5. What this doesn't cover</a><a href="validation-report.pdf">PDF</a></nav>
+      </div>
+
+      <h2 id="summary">Summary</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p><strong>Verdict: fine for comparing loan books and for learning how they lose money. Don't set a bank's capital with it until findings 1 and 2 are fixed.</strong></p>
+          <p>A second method that simulates nothing lands within 1% of the model at every setting I tried, so the sums can be trusted. The trouble is what goes into them. Give the bad years fatter tails, keep the average loss the same, and the one-in-a-thousand year goes from $48m to $89m on a $957m book.</p>
+        </div>
+        <div class="fin-table">
+          <table>
+            <tbody>
+              <tr><th>Model</th><td>credit-risk 0.1.0, the portfolio loss model</td></tr>
+              <tr><th>What it's for</th><td>Showing how a book's losses pile up, and which loans cause them</td></tr>
+              <tr><th>Tested on</th><td>Its example book: 159 loans and pools, $957m, all made up</td></tr>
+              <tr><th>Built by</th><td>Me</td></tr>
+              <tr><th>Tested by</th><td>Also me. See <a href="#gaps">what this doesn't cover</a></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 id="findings">Findings</h2>
+      <div class="fin">
+        <div class="fin-table findings">
+          <table>
+            <thead><tr><th>Finding</th><th>What it does to the answer</th><th>What to do</th></tr></thead>
+            <tbody>
+              <tr><th><b>1. High.</b> It assumes disasters are as rare as a bell curve makes them.</th><td>With fatter tails the one-in-a-thousand loss is $89m, not $48m, for the same average.</td><td>Print both. Never set capital from the first one alone.</td></tr>
+              <tr><th><b>2. High.</b> It assumes a failed loan loses the same share in any year.</th><td>In bad years banks get less back. Allowing for that adds 18%.</td><td>Make it an option in the next version, and turn it on by default.</td></tr>
+              <tr><th><b>3. Medium.</b> How tightly industries move together is my guess.</th><td>Half my number gives $42m. Lockstep gives $63m.</td><td>Work it out from data. Until then, print the range.</td></tr>
+              <tr><th><b>4. Medium.</b> Real mortgages have moved together more than Basel's formula says.</th><td>Only 1% on this book, which holds few of them. On a mortgage lender's it would be a high.</td><td>Use a bigger number for any book that's mostly mortgages.</td></tr>
+              <tr><th><b>5. Low.</b> One run isn't enough.</th><td>Twenty runs gave $46.6m to $48.8m. The exact answer is $48.0m.</td><td>Give a range, or use the exact method below.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 id="concept">1. Conceptual soundness</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p>The guidance asks whether the design makes sense and whether the evidence behind it holds up.</p>
+          <p>The model gives each loan a chance of failing and a share that would be lost. A bad economy raises every loan's chance at once, a bad year for an industry raises that industry's, and it draws 200,000 years to see how the losses pile up. That's the standard design, and it's what Basel's own capital formula is built on. The formula in the code matches all six examples Basel published.</p>
+          <p><strong>The challenger.</strong> To check the simulation I worked out the same loss with no simulation at all. Once you know how the economy and an industry did, loans fail independently, so the loss has a characteristic function that's just a product. Average that over every kind of year, run a Fourier transform backwards, and you have every possible loss and its chance. It shares no code with the model.</p>
+        </div>
+        <div class="fin-table" id="benchmark">
+          <table>
+            <thead><tr><th>How tightly industries move together</th><th>One in a thousand, model</th><th>Exact</th><th>Apart</th><th>Average beyond it, model</th><th>Exact</th><th>Apart</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="app-note">Millions of dollars. The model ran 400,000 years for this. All five rows use the same random numbers, so their misses lean the same way.</p>
+      </div>
+
+      <h2 id="outcomes">2. Outcomes analysis</h2>
+      <div class="fin">
+        <div class="fin-head">
+          <p>The guidance asks how the model's answers compare with what really happened. The Federal Reserve has published what US banks wrote off every quarter since 1985, so I gave the model each kind of loan's average loss and asked it for the loss that only one year in 20, and one in 100, should pass.</p>
+          <p><strong>Mortgages fail the test.</strong> 2009 and 2010 both went past the one-in-100 line. In 35 years you'd expect 0.35 of a year like that. If the model were right, and one year had nothing to do with the next, you'd see two of them about one time in 20. Going by how much their losses really moved, mortgages follow the economy nearly twice as closely as the formula says.</p>
+          <p>Business loans and other consumer loans go the other way. In 41 years, no year of business losses passed even the one-in-20 line.</p>
+        </div>
+        <div class="fin-controls" id="kinds" role="group" aria-label="Kind of loan"></div>
+        <figure class="chart" id="history">
+          <figcaption><span id="history-title"></span><ul class="legend"><li><span class="key" style="--c: #22a9d0"></span>what banks wrote off</li><li><span class="key" style="--c: #9b7bff"></span>the model's one-in-20 year</li><li><span class="key" style="--c: #e0518f"></span>its one-in-100 year</li></ul></figcaption>
+          <svg tabindex="0" aria-label="Yearly losses on one kind of loan against the model's limits. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="fin-table" id="outcome-table">
+          <table>
+            <thead><tr><th>Loans</th><th>Years</th><th>Average loss</th><th>Past one in 20</th><th>Expected</th><th>Past one in 100</th><th>Expected</th><th>Link to the economy, assumed</th><th>Seen</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="app-note">Losses are net of what banks got back. Every mortgage year since 2018 is slightly below zero, because banks got back more than they wrote off.</p>
+      </div>
+
+      <h2 id="hangs">3. What the answer hangs on</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Each bar changes one assumption and works out the whole distribution again, exactly. All but one of them leave the average loss at $7.6m. That's the uncomfortable part: <strong>the average tells you almost nothing about the bad year</strong>, and the average is the only part a bank gets to check often.</p></div>
+        <figure class="chart" id="changes">
+          <figcaption>The one-in-a-thousand loss, in millions of dollars</figcaption>
+          <svg aria-label="The one-in-a-thousand loss as built, and with each assumption changed"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <p class="app-note">Less back in bad years follows Frye and Jacobs (2012). Fatter tails is a t copula with 10 degrees of freedom. Both keep each loan's own average.</p>
+      </div>
+
+      <h2 id="monitoring">4. Ongoing monitoring</h2>
+      <div class="fin">
+        <div class="fin-head"><p>The guidance asks how you'd know if it stopped working. This is what I'd watch, and what would make me act.</p></div>
+        <div class="fin-table findings">
+          <table>
+            <thead><tr><th>Watch</th><th>How often</th><th>Act if</th></tr></thead>
+            <tbody>
+              <tr><th>Real losses against the model's lines</th><td>Every quarter, when the Federal Reserve publishes</td><td>Two years in ten go past the one-in-20 line</td></tr>
+              <tr><th>The simulation against the exact method</th><td>Every release</td><td>They're more than 1% apart</td></tr>
+              <tr><th>The chances of failing it's given, against what failed</th><td>Every year</td><td>A grade is out by a quarter. That alone moves the answer 11%</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <h2 id="gaps">5. What this doesn't cover</h2>
+      <ul class="features">
+        <li><h3>It isn't independent</h3><p>The guidance wants challenge from people with “sufficient independence to maintain objectivity”. I built this and I tested it. What I can offer instead is a method that shares no code and data I didn't make. A bank would need someone else.</p></li>
+        <li><h3>One made-up book</h3><p>A book with fewer, bigger loans or a lot more mortgages would give other numbers, and maybe other findings.</p></li>
+        <li><h3>Losses aren't failures</h3><p>The Fed publishes what banks wrote off, not how many loans failed. I turned one into the other with a fixed share lost, which is finding 2 all over again.</p></li>
+        <li><h3>Same years, twice</h3><p>The averages and the test come from the same years, and bad years come in runs. Both make the model look a little better or worse than it is.</p></li>
+        <li><h3>The other parts</h3><p>credit-risk also works out lifetime loss reserves and a firm's chance of failing from its share price. I didn't test those here.</p></li>
+        <li><h3>Is it even in scope?</h3><p>The guidance is meant mostly for banks over $30bn, and says it isn't a set of rules. I used it because it's how the job is done.</p></li>
+      </ul>
+
+      <h2 id="sources">Sources</h2>
+      <ul class="sources">
+        <li>Federal Reserve, FDIC and OCC, <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm">SR 26-2, Supervisory Guidance on Model Risk Management</a>, 17 April 2026. It replaced SR 11-7.</li>
+        <li>Federal Reserve, <a href="https://www.federalreserve.gov/releases/chargeoff/chgallnsa.htm">charge-off rates, all commercial banks, not seasonally adjusted</a>, 1985 to 2025.</li>
+        <li>Basel Committee, <a href="https://www.bis.org/basel_framework/chapter/CRE/31.htm">CRE31</a>, for the capital formula, and its table of example risk weights.</li>
+        <li>Jon Frye and Michael Jacobs Jr., “Credit loss and systematic loss given default”, Journal of Credit Risk, 2012.</li>
+        <li>Every number here comes from <a href="https://github.com/gavingimmestad/gavingimmestad.github.io/blob/main/tools/validation.py">tools/validation.py</a>, which takes about four minutes to run.</li>
+      </ul>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">For employers</a> · <a href="../../">Back to the site</a></p></footer>
+  </body>
+</html>

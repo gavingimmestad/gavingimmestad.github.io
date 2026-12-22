@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>tenor · run a bank's interest rate risk</title>
+    <meta name="description" content="Run a $1.2 billion bank's interest rate risk. Swap, sell and borrow until all six of Basel's shocks are inside the limit, then print the memo." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="tenor" />
+    <meta property="og:description" content="A $1.2 billion bank, six interest rate shocks and four ways to fix it. Only 9 plans in 2,013 work." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/tenor.jpg" />
+    <meta property="og:image:alt" content="Six bars showing what each interest rate shock does to a bank, against a limit" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app memos">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../recalc/">recalc</a>
+        <a href="./" aria-current="page">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../joinery/">joinery</a>
+        <a href="../lookout/">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Banking · interest rate risk · zero dependencies</p>
+        <h1>tenor</h1>
+        <p class="lede">You run the money at a $1.2 billion bank. It has lent for up to thirty years, with money that can mostly leave tomorrow, so it's in trouble if rates jump. <strong>Get all six shocks inside the limit</strong> without giving up too much income, then print the memo you'd take to the committee.</p>
+        <nav class="toc" aria-label="On this page"><a href="#memo">The memo</a><a href="#source">Where the risk is</a><a href="#long">Why it has to be long</a><a href="#how">How it works</a><a href="../work/svb/">The bank that didn't</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The bank">
+        <p class="net-story" id="story" aria-live="polite"></p>
+        <div class="fin-charts two pair">
+          <figure class="chart" id="value">
+            <figcaption>What each shock does to the bank's value, as a share of its Tier 1 capital</figcaption>
+            <svg aria-label="Change in the bank's value in each of six interest rate shocks"></svg>
+            <div class="tip" hidden></div>
+          </figure>
+          <figure class="chart" id="income">
+            <figcaption>What a move in rates does to a year's income</figcaption>
+            <svg aria-label="Change in a year's net interest income if rates move by one or two points"></svg>
+            <div class="tip" hidden></div>
+          </figure>
+        </div>
+        <div class="tiles">
+          <div class="tile"><p class="label">Worst shock to value</p><p class="value" data-tile="worst"></p><p class="note">limit −15% of capital</p></div>
+          <div class="tile"><p class="label">Worst move for income</p><p class="value" data-tile="least"></p><p class="note">limit −10% of a year's</p></div>
+          <div class="tile"><p class="label">Income this year</p><p class="value" data-tile="earns"></p><p class="note" data-tile="cost"></p></div>
+          <div class="tile"><p class="label">Both limits</p><p class="value status" data-tile="ok"></p><p class="note">9 plans in 2,013 keep both</p></div>
+        </div>
+        <div class="app-bar sliders levers">
+          <div><label for="swap">Swap: pay a fixed rate, get a floating one <output id="swap-out"></output><input type="range" id="swap" min="0" max="400" step="20" /></label><p class="picks" role="group" aria-label="Length of the swap"><span>for</span><button type="button" class="chip" data-length="2">2 years</button><button type="button" class="chip" data-length="5">5 years</button><button type="button" class="chip" data-length="10">10 years</button></p></div>
+          <div><label for="sold">Sell Treasury bonds, lend the cash overnight <output id="sold-out"></output><input type="range" id="sold" min="0" max="200" step="20" /></label><p class="picks" role="group" aria-label="Length of the Home Loan Bank borrowing"><span>Borrow the $120m for</span><button type="button" class="chip" data-borrow="2">2 years</button><button type="button" class="chip" data-borrow="5">5 years</button><button type="button" class="chip" data-borrow="10">10 years</button></p></div>
+        </div>
+        <div class="app-bar">
+          <button type="button" class="chip" id="reset">Start again</button>
+          <button type="button" class="chip" id="solve">Show me one that works</button>
+          <span class="gap"></span>
+          <a class="chip" href="#memo">Read the memo</a>
+        </div>
+      </section>
+      <p class="app-note">The bank is made up. Value means what everything it owns is worth today less what everything it owes is worth, which regulators call economic value of equity. Income is a year's interest earned less interest paid. The bars are buttons: pick one and the chart under the memo shows where it comes from.</p>
+
+      <h2 id="memo">The memo</h2>
+      <article class="memo" id="paper"></article>
+      <div class="fin-controls memo-controls"><button type="button" class="chip" id="print">Print it, or save it as a PDF</button></div>
+
+      <h2 id="source">Where the risk is</h2>
+      <div class="fin">
+        <div class="fin-head"><p id="source-about"></p></div>
+        <figure class="chart" id="parts">
+          <figcaption id="parts-title"></figcaption>
+          <svg aria-label="How much each part of the balance sheet gains or loses"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <details class="fin-table" id="parts-table">
+          <summary>Show the balance sheet and the numbers</summary>
+          <table><thead><tr><th>What it owns and owes</th><th>Amount</th><th>Rate</th><th>Gains or loses</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="long">Why it has to be long</h2>
+      <div class="fin">
+        <div class="fin-head"><p>The obvious moves don't work. Sell every Treasury bond the bank owns and a steepener still costs it 31% of its capital, because the bonds were never the problem: the thirty-year mortgages are. A five-year swap doesn't reach them either. It covers the front of the curve and leaves the far end open, and that's exactly where a steepener hits.</p><p>Swap enough for ten years and value is safe, but now income isn't. The bank has swapped its steady interest for whatever short rates do, so a fall in rates hurts. <strong>Of the 2,013 plans those four controls can make, 9 keep both limits, and all nine borrow for ten years and swap for ten.</strong> Borrowing for longer is what makes room, because it protects value without touching this year's income.</p></div>
+        <details class="fin-table" id="alone" open>
+          <summary>Each move on its own</summary>
+          <table><thead><tr><th>Move</th><th>Worst shock to value</th><th>Which one</th><th>Income if rates fall two points</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>Two ways to be wrong</h3><p>Value looks at every payment for thirty years. Income looks at the next twelve months. Most hedges help one and hurt the other, and a bank that watches only income can look healthy right up to the end. <a href="../work/svb/">Silicon Valley Bank did.</a></p></li>
+        <li><h3>Six shocks</h3><p>Basel's set for the dollar, in the sizes in force since January 2026: two points on every rate, up to three on short ones and up to two and a quarter on long ones, plus a twist each way. When rates rise, borrowers pay mortgages off more slowly, so the loans get longer just as they lose value.</p></li>
+        <li><h3>Whose limits</h3><p>15% of Tier 1 capital is Basel's line. US regulators don't draw one: they ask each bank to set its own limits and defend them. The 10% on income is mine.</p></li>
+        <li><h3>What the deposits do</h3><p>Checking accounts can leave tomorrow and mostly don't. The model says 85% of that money stays for 4.5 years on average. That's an assumption, not a fact, so the memo works out what happens if it's half that.</p></li>
+        <li><h3>Checked against Python</h3><p>It's the engine from <a href="https://github.com/gavingimmestad/bank-alm">bank-alm</a>, written again in JavaScript. The tests run four plans through both and they agree to the cent.</p></li>
+        <li><h3>What it leaves out</h3><p>The curve is made up. Swaps cost nothing to enter and need no collateral, bonds sell at what the curve says they're worth, and there are no caps or floors on the loans. A real desk would argue about all of those.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/tenor">The source</a> is engine.js for the curve, the shocks and the sums, bank.js for the balance sheet and what you can do to it, and app.js for this page.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

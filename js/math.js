@@ -50,6 +50,31 @@ export function diffabs(c, d) {
   return cd > 0 ? d + 2 * c : -d;
 }
 
+// Where a view is takes more digits than a double has, so its centre is a pair of BigInts, in units of 2^-PLACES.
+// Everything else is a difference between two nearby points, and a double does for that.
+const PLACES = 1100;
+
+/** A coordinate from a number or a decimal such as "-0.7436" or "3e-200". Null if it isn't one. */
+export function fix(x) {
+  const m = /^(-?)(\d{0,400})\.?(\d{0,400})(?:e([+-]?\d{1,3}))?$/i.exec(x);
+  if (!m || !(m[2] + m[3])) return null;
+  const tens = Number(m[4] ?? 0) - m[3].length;
+  const digits = BigInt(m[1] + m[2] + m[3]) << BigInt(PLACES);
+  return tens < 0 ? digits / 10n ** BigInt(-tens) : digits * 10n ** BigInt(tens);
+}
+
+/** The nearest double to a coordinate, or to the difference between two. */
+export function num(b) {
+  const big = b >> 1000n; // Number() overflows at 2^1024
+  return big > 0n || big < -1n ? Number(b >> 100n) / 2 ** 1000 : Number(b) / 2 ** 1000 / 2 ** 100;
+}
+
+/** A coordinate as a decimal, cut off after so many places. */
+export function decimal(b, places) {
+  const digits = String(((b < 0n ? -b : b) * 10n ** BigInt(places)) >> BigInt(PLACES)).padStart(places + 1, '0');
+  return `${b < 0n ? '-' : ''}${digits.slice(0, -places)}.${digits.slice(-places)}`;
+}
+
 /** One step z -> f(z) + c of a formula, in doubles, as [x, y]. */
 function step(x, y, cre, cim, { fold, imag }) {
   const re = x * x - y * y;
@@ -58,22 +83,30 @@ function step(x, y, cre, cim, { fold, imag }) {
 }
 
 /**
- * Reference orbit Z_0 = 0, Z_k+1 = f(Z_k) + C at the view centre, in doubles.
- * Stops four steps after maxIter, or after |Z|^2 passes BAILOUT: the GPU takes steps four at a time,
- * so it can look that far past the end. Returns [re0, im0, q0, re1, im1, q1, ...]
+ * Reference orbit Z_0 = 0, Z_k+1 = f(Z_k) + C at the view centre, as doubles, but worked out to `bits` binary
+ * places: a deep view needs about as many as its pixels take to tell apart. Stops four steps after maxIter,
+ * or after |Z|^2 passes BAILOUT: the GPU takes steps four at a time, so it can look that far past the end.
+ * Returns [re0, im0, q0, re1, im1, q1, ...]
  * with q = re^2 - im^2 for the folds, worked out here in doubles: the GPU's float32 re and im
  * would lose it to cancellation near re = ±im, which is exactly where the fold needs it.
  */
-export function referenceOrbit(cre, cim, maxIter, formula = 'mandelbrot') {
-  const f = FORMULAS[formula];
+export function referenceOrbit(cre, cim, maxIter, formula = 'mandelbrot', bits = 80) {
+  const { fold, imag } = FORMULAS[formula];
+  const abs = (v) => (v < 0n ? -v : v);
+  const places = BigInt(bits);
+  const [cx, cy] = [cre, cim].map((v) => (typeof v === 'bigint' ? v : fix(v)) >> (BigInt(PLACES) - places));
+  const unit = 2 ** -bits;
   const out = [0, 0, 0];
-  let x = 0;
-  let y = 0;
+  let [x, y, q] = [0n, 0n, 0n];
   let end = maxIter + 4;
   for (let k = 0; k < end; k++) {
-    [x, y] = step(x, y, cre, cim, f);
-    out.push(x, y, x * x - y * y);
-    if (x * x + y * y > BAILOUT) end = Math.min(end, k + 5);
+    const xy = imag === X_ABS_Y ? -x * abs(y) : imag === ABS_XY ? abs(x * y) : imag === NEG_XY ? -x * y : x * y;
+    x = (fold ? abs(q) : q) + cx;
+    y = (xy >> (places - 1n)) + cy;
+    q = (x * x - y * y) >> places;
+    const [re, im] = [Number(x) * unit, Number(y) * unit];
+    out.push(re, im, Number(q) * unit);
+    if (re * re + im * im > BAILOUT) end = Math.min(end, k + 5);
   }
   return Float64Array.from(out);
 }
@@ -125,6 +158,9 @@ export function perturb(orbit, dcre, dcim, maxIter, formula = 'mandelbrot') {
 const JUMP_ERROR = 2 ** -14;
 // And d has to stay this much smaller than Z all the way, so that no jump skips a rebase.
 const JUMP_NEAR = 2 ** -4;
+// Jumps that multiply d by more than this are left to `far`: float32 has no room for them.
+const JUMP_MOST = 1e30;
+const NEVER = -1e4; // the logarithm of a limit no d is below
 
 /**
  * Shortcuts along a Mandelbrot reference orbit. While d is small, the n steps from Z_m to Z_m+n
@@ -135,14 +171,19 @@ const JUMP_NEAR = 2 ** -4;
  * node (leaves + m - 1) / 4. `reach` is the largest |dc| in the view.
  * Returns eight floats a node, A, B, C and Z_m+n, and four more in `limits`: the |d|^2 it holds
  * below, then the same for the jumps 2, 4 and 8 times as long from the same step (0 when there's none).
+ * A deep view starts with d far below what float32 can hold. For it there's `far`, with the jumps of 1 and 2 as well,
+ * so that the jump of 1 from m is node leaves + m - 1: sixteen floats a node, A, B, C and Z_m+n to be multiplied by
+ * two to the power of the next four, and the logarithm to base 2 of the |d| it holds below. A jump of 1 always holds.
  */
-export function jumpTable(orbit, reach) {
+export function jumpTable(orbit, reach, deep = false) {
   const steps = orbit.length / 3 - 2;
   let leaves = 4;
   while (leaves < steps) leaves *= 2;
   const nodes = new Float32Array(leaves * 4);
   const own = new Float32Array(leaves / 2);
   const limits = new Float32Array(leaves * 2);
+  const far = deep ? new Float32Array(leaves * 32) : null;
+  for (let k = 12; k < far?.length; k += 16) far[k] = NEVER; // some jumps would run past the end, and stay blank
   const t = new Float64Array(Math.max(0, steps) * 7); // A, B, C and the limit on |d|, for every jump of one length
   for (let j = 0; j < steps; j++) {
     const x = orbit[3 * j + 3];
@@ -151,6 +192,7 @@ export function jumpTable(orbit, reach) {
     t[7 * j + 1] = 2 * y;
     t[7 * j + 2] = t[7 * j + 4] = 1;
     t[7 * j + 6] = x * x + y * y > BAILOUT ? 0 : JUMP_NEAR * Math.sqrt(x * x + y * y); // none past the escape
+    if (far) farNode(far, leaves + j, t, 7 * j, orbit[3 * j + 6], orbit[3 * j + 7]);
   }
   for (let n = 2, count = steps >> 1; count > 0; n *= 2, count >>= 1) {
     for (let j = 0; j < count; j++) {
@@ -175,18 +217,35 @@ export function jumpTable(orbit, reach) {
       t[o + 4] = Ax * cx - Ay * cy + Cx * ux - Cy * uy;
       t[o + 5] = Ax * cy + Ay * cx + Cx * uy + Cy * ux;
       t[o + 6] = r > 0 ? r : 0; // also turns the NaN of an overflow into "never"
-      if (n < 4) continue;
       const k = leaves / n + j;
+      const x = orbit[3 * (n * j + n + 1)];
+      const y = orbit[3 * (n * j + n + 1) + 1];
+      if (far) farNode(far, k, t, o, x, y);
+      if (n < 4) continue;
       for (let f = 0; f < 6; f++) nodes[8 * k + f] = t[o + f];
-      nodes[8 * k + 6] = orbit[3 * (n * j + n + 1)];
-      nodes[8 * k + 7] = orbit[3 * (n * j + n + 1) + 1];
-      own[k] = t[o + 6] ** 2;
+      nodes[8 * k + 6] = x;
+      nodes[8 * k + 7] = y;
+      const most = Math.max(Math.abs(t[o]), Math.abs(t[o + 1]), Math.abs(t[o + 2]), Math.abs(t[o + 3]), Math.abs(t[o + 4]), Math.abs(t[o + 5]));
+      own[k] = most < JUMP_MOST ? t[o + 6] ** 2 : 0;
     }
   }
   for (let k = 1; k < leaves / 2; k++) {
     for (let up = 0; up < 4 && k % 2 ** up === 0; up++) limits[4 * k + up] = own[k >> up];
   }
-  return { leaves, nodes, limits };
+  return { leaves, nodes, limits, far };
+}
+
+/** Write node k of `far`: the jump at t[o], landing on x + iy. */
+function farNode(far, k, t, o, x, y) {
+  for (let v = 0; v < 4; v++) {
+    const re = v < 3 ? t[o + 2 * v] : x;
+    const im = v < 3 ? t[o + 2 * v + 1] : y;
+    const e = Math.max(-1e4, Math.floor(Math.log2(Math.max(Math.abs(re), Math.abs(im)))));
+    far[16 * k + 2 * v] = re / 2 ** e || 0;
+    far[16 * k + 2 * v + 1] = im / 2 ** e || 0;
+    far[16 * k + 8 + v] = e;
+  }
+  far[16 * k + 12] = Math.max(NEVER, Math.log2(t[o + 6]));
 }
 
 /**
@@ -196,8 +255,8 @@ export function jumpTable(orbit, reach) {
 export function placeIn({ view: from, w, h }, view, W, H) {
   const pixel = from.width / w;
   const k = view.width / W / pixel;
-  const x = w / 2 + (view.re - from.re) / pixel - (W / 2) * k;
-  const y = h / 2 + (FORMULAS[view.formula].flip * (view.im - from.im)) / pixel - (H / 2) * k;
+  const x = w / 2 + num(view.re - from.re) / pixel - (W / 2) * k;
+  const y = h / 2 + (FORMULAS[view.formula].flip * num(view.im - from.im)) / pixel - (H / 2) * k;
   const edge = 0.06 * w; // of the view may be missing, or it would lag behind every quick drag
   const covers = Math.min(x, y) > -edge && x + W * k < w + edge && y + H * k < h + edge;
   const same = from.formula === view.formula && from.palette === view.palette;
@@ -220,19 +279,38 @@ export function direct(cre, cim, maxIter, formula = 'mandelbrot') {
 /** Iteration limit for a view of this width: more detail needs more steps the deeper you go. */
 export function iterationsFor(width) {
   const depth = Math.max(0, Math.log2(3.6 / width));
-  return Math.round(Math.min(6000, 220 + 34 * depth + 1.1 * depth * depth));
+  return Math.round(Math.max(20 * depth, Math.min(6000, 220 + 34 * depth + 1.1 * depth * depth)));
 }
 
-// Where the autopilot dives. The spiral and junction centres are Misiurewicz points,
-// which look alike at every depth; the rest stop where the picture is best.
-// Doubles run out of digits near widths of 1e-13, so no dive goes deeper than that.
+// How far in a view can go: as far as doubles can still tell a deep view's pixels apart. The folded formulas
+// have no jumps, so their differences have to fit in float32 from the first step.
+export const narrowest = (formula) => (formula === 'mandelbrot' ? 1e-280 : 1e-26);
+
+// Where the autopilot dives. The first four are Misiurewicz points, which look alike at every depth, so a dive into
+// one never runs out of things to see. They're given to 300 digits. The rest end where there's nothing more to come.
 // The ship's relatives keep small copies of themselves on the antenna, left of -1.75.
 export const DIVES = [
-  { name: 'Seahorse Valley', re: -0.7436438870371587, im: 0.13182590420531197, width: 4e-12, palette: 'ocean' },
-  { name: 'Double spiral', re: -0.7756837680090538, im: 0.1364673682946901, width: 4e-12, palette: 'electric' },
-  { name: 'Triple junction', re: -0.10109636384562212, im: 0.95628651080914151, width: 4e-12, palette: 'vapor' },
+  {
+    name: 'Seahorse Valley', width: narrowest('mandelbrot'), palette: 'ocean',
+    re: '-0.745158063801619555274971330452363428857670791812238931828818530182813826193743252008126139293741048749955468103252542853741406532273675967330176109867919681520571026837754659841908467615140898975418170576957585722243017476474355798405325528852108919279804041844652791650854190659734081018028413904992',
+    im: '0.112574916205416521177136874737244801679796793331864536857177583799364691738148383664122185137633701288504782922861955900009816486052875104904162930006788794947039305432020025650462111158358760528786851109767386900027437712540027671618392646606811701809595148777310390236442863981864700319611365816280',
+  },
+  {
+    name: 'Double spiral', width: narrowest('mandelbrot'), palette: 'electric',
+    re: '-0.775683768009053797469483503934741045728246504615800394794952001400666017222819589894883159368782255028252296689050972508942991790804637379375064948277466851397737639988597830060096399129865894739475697095406364503221246672424856704985538399732979983625775760983818477478281146623356755410282100970882',
+    im: '0.136467368294690124733274409617848765197772111592467696407800195400835665974815500875448611244178656625706823059759836009902469392551108149827753781145286649993814296666641015839865443932434240927700827323224648372086850408983014272362032382603194379430368984828366221324643855381738246127277999868022',
+  },
+  {
+    name: 'Triple junction', width: narrowest('mandelbrot'), palette: 'vapor',
+    re: '-0.101096363845622161025785445738622565463805442826253483876931177660780840740470584274821219810516779033404531908556741193971546144260911882355703907680301615758418143435454482306810666402941937826741189160781952644899539699533446682339312669900981755715042520653886699186134433396160061056277538514426',
+    im: '0.956286510809141500771096057729977435809833336510529170034314321500524659065716732526978410787339807204344472492646928436675240656746572265620081571974155131383122805488444381057167787020373839505547727930954831195319038517002487791767011310564946205455348585993061500442739744776204598008597391597760',
+  },
+  {
+    name: 'Quad junction', width: narrowest('mandelbrot'), palette: 'aurora',
+    re: '0.366362983422764341328932730797849058049853857302798581020042294955577332518413468412047703920294463751775862985570364430870422389781824238035327279554166809054396640210819264322642287304844582906302727569064033522334197999852200606052235880592047169858286486114914120723102101016792835633474465731813',
+    im: '0.591533773261445227577493493716541981153545720382641121464347350418803619778012356652881811320323944548891548753811867677719460529594298003643656427366717980379532346172581896823117703019389221748711907629210726128812645671547767596790199531212372306712616418045774048634210183512386013412230933506962',
+  },
   { name: 'Feigenbaum point', re: -1.4011551890920506, im: 0, width: 3e-4, palette: 'gold' },
-  { name: 'Quad junction', re: 0.36636298342276435, im: 0.59153377326144518, width: 4e-12, palette: 'aurora' },
   { name: 'A mini Mandelbrot', re: -1.7548776662466927, im: 0, width: 0.04, palette: 'lava' },
   { name: 'Burning Ship', formula: 'ship', re: -1.7626, im: -0.012, width: 0.075, palette: 'sunset' },
   { name: 'A small Celtic', formula: 'celtic', re: -1.7548776662466927, im: 0, width: 0.085, palette: 'vapor' },

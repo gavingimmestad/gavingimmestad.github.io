@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { BAILOUT, DIVES, FORMULAS, PALETTE_NAMES, diffabs, direct, formatZoom, iterationsFor, jumpTable, perturb, placeIn, referenceOrbit, smoothIter } from '../js/math.js';
+import { BAILOUT, DIVES, FORMULAS, PALETTE_NAMES, decimal, diffabs, direct, fix, formatZoom, iterationsFor, jumpTable, narrowest, num, perturb, placeIn, referenceOrbit, smoothIter } from '../js/math.js';
 
 // A seeded generator, so a failure repeats exactly.
 function rng(seed) {
@@ -133,12 +133,14 @@ function jump32(orbit64, { leaves, nodes, limits }, dcre, dcim, maxIter) {
 // with the point moved by a tenth of a pixel: the jumps have to agree with it about as often as that does.
 // The second time the orbit is one left over from a view nearby, as it mostly is in ASCII.
 test('jumping along the orbit is a tenth of a pixel out at most, in far fewer turns', () => {
-  for (const { name, formula, re, im } of DIVES) {
+  for (const dive of DIVES) {
+    const { name, formula } = dive;
     if (formula) continue; // only the Mandelbrot has jumps
+    const [re, im] = [fix(dive.re), fix(dive.im)];
     for (const [width, aside, slack] of [1e-3, 1e-5, 1e-8, 4e-12].flatMap((w) => [[w, 0, 1], [w, 0.05 * w, 1.1]])) {
       const maxIter = iterationsFor(width);
       const exact = referenceOrbit(re, im, maxIter);
-      const orbit = referenceOrbit(re + aside, im, maxIter + 50);
+      const orbit = referenceOrbit(re + fix(aside), im, maxIter + 50);
       const table = jumpTable(orbit, slack * width * Math.SQRT1_2);
       const rand = rng(3);
       let [close, moved, turns, steps] = [0, 0, 0, 0];
@@ -146,7 +148,7 @@ test('jumping along the orbit is a tenth of a pixel out at most, in far fewer tu
       for (let k = 0; k < n; k++) {
         const dx = (rand() - 0.5) * width;
         const dy = (rand() - 0.5) * width;
-        const [a, t] = jump32(orbit, table, dx + (re - (re + aside)), dy, maxIter);
+        const [a, t] = jump32(orbit, table, dx - aside, dy, maxIter);
         const b = perturb(exact, dx, dy, maxIter);
         const same = (v) => v < 0 === b < 0 && Math.abs(v - b) <= 0.02 * b + 0.05;
         if (same(a)) close++;
@@ -226,7 +228,7 @@ test("the ship's relatives perturb exactly through their folds", () => {
 test('the GPU version in float32 still holds at a 10^11 zoom', () => {
   // Plain float32 iteration would be a blur of identical pixels here; the perturbed one is not.
   const width = 3.6e-11;
-  const { re, im } = DIVES[0];
+  const [re, im] = [-0.7436438870371587, 0.13182590420531197]; // in Seahorse Valley
   const maxIter = iterationsFor(width);
   const { close } = agreement(re, im, width, 'mandelbrot', maxIter, perturb32);
   assert.ok(close > 0.9, `close ${close}`);
@@ -245,24 +247,25 @@ test('a picture stands in for a nearby view with every point where it belongs', 
   const rand = rng(5);
   for (const formula of ['mandelbrot', 'ship']) { // the ship is drawn upside down
     const { flip } = FORMULAS[formula];
-    const from = { re: -0.7, im: 0.2, width: 1e-6, formula, palette: 'ice' };
+    const from = { re: fix(-0.7), im: fix(0.2), width: 1e-6, formula, palette: 'ice' };
     const picture = { view: from, w: 900, h: 450 };
     const [W, H] = [1600, 800];
     const same = placeIn({ view: from, w: W, h: H }, from, W, H);
     assert.ok(Math.abs(same.x) < 1e-6 && Math.abs(same.y) < 1e-6 && Math.abs(same.k - 1) < 1e-9, 'its own view, pixel for pixel');
     for (let n = 0; n < 50; n++) {
       const width = from.width * (0.6 + 0.3 * rand());
-      const view = { ...from, width, re: from.re + (rand() - 0.5) * 0.1 * width, im: from.im + (rand() - 0.5) * 0.05 * width };
+      const [right, up] = [(rand() - 0.5) * 0.1 * width, (rand() - 0.5) * 0.05 * width];
+      const view = { ...from, width, re: from.re + fix(right), im: from.im + fix(up) };
       const at = placeIn(picture, view, W, H);
       const [px, py] = [rand() * W, rand() * H];
-      const re = view.re + ((px - W / 2) * view.width) / W;
-      const im = view.im + (flip * (py - H / 2) * view.width) / W;
-      assert.ok(Math.abs(at.x + at.k * px - (450 + ((re - from.re) * 900) / from.width)) < 0.01);
-      assert.ok(Math.abs(at.y + at.k * py - (225 + (flip * (im - from.im) * 900) / from.width)) < 0.01);
+      const re = right + ((px - W / 2) * view.width) / W; // of the point there, from the picture's centre
+      const im = up + (flip * (py - H / 2) * view.width) / W;
+      assert.ok(Math.abs(at.x + at.k * px - (450 + (re * 900) / from.width)) < 0.01);
+      assert.ok(Math.abs(at.y + at.k * py - (225 + (flip * im * 900) / from.width)) < 0.01);
     }
     const stands = (change) => placeIn(picture, { ...from, ...change }, W, H) !== null;
-    assert.ok(stands({ re: from.re + 0.05e-6 }) && stands({ width: 0.55e-6 }));
-    assert.ok(!stands({ re: from.re + 0.1e-6 }), 'too far to the side');
+    assert.ok(stands({ re: from.re + fix(0.05e-6) }) && stands({ width: 0.55e-6 }));
+    assert.ok(!stands({ re: from.re + fix(0.1e-6) }), 'too far to the side');
     assert.ok(!stands({ width: 1.3e-6 }) && !stands({ width: 0.45e-6 }), 'too far out, or in');
     assert.ok(!stands({ palette: 'ocean' }) && !stands({ formula: 'celtic' }), 'of something else');
   }
@@ -270,11 +273,91 @@ test('a picture stands in for a nearby view with every point where it belongs', 
 
 test('every dive target is a real view', () => {
   for (const dive of DIVES) {
-    assert.ok(Number.isFinite(dive.re) && Number.isFinite(dive.im), dive.name);
-    assert.ok(dive.width >= 1e-12 && dive.width < 1, dive.name);
+    assert.ok(Math.hypot(num(fix(dive.re)), num(fix(dive.im))) < 2, dive.name);
+    assert.ok(dive.width >= narrowest(dive.formula ?? 'mandelbrot') && dive.width < 1, dive.name);
     assert.ok(PALETTE_NAMES.includes(dive.palette), dive.name);
     assert.ok(!dive.formula || dive.formula in FORMULAS, dive.name);
   }
+});
+
+// Escape time by the jumps in `far` alone, in doubles: they hold what the shader keeps as a float and an exponent.
+function farJumps(orbit, { leaves, far }, dc, maxIter) {
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+  const mul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
+  let [d, Z, i, m, turns] = [dc, [orbit[3], orbit[4]], 1, 1, 0];
+  for (; i < maxIter; turns++) {
+    const z = add(Z, d);
+    if (Math.hypot(...z) ** 2 > BAILOUT) return [smoothIter(i - 1, Math.hypot(...z) ** 2), turns];
+    if (Math.hypot(...z) < Math.hypot(...d)) {
+      d = add(mul(z, z), dc);
+      Z = [orbit[3], orbit[4]];
+      m = 1;
+      i++;
+      continue;
+    }
+    let [node, n] = [leaves + m - 1, 1];
+    for (; node % 2 === 0 && Math.log2(Math.hypot(...d)) < far[8 * node + 12]; n *= 2) node /= 2;
+    const [A, B, C, next] = [0, 1, 2, 3].map((v) => [0, 1].map((k) => far[16 * node + 2 * v + k] * 2 ** far[16 * node + 8 + v]));
+    d = add(mul(add(A, mul(C, d)), d), mul(B, dc));
+    Z = next;
+    m += n;
+    i += n;
+  }
+  return [-1, turns];
+}
+
+test('far below what a double can place, the jumps and the exact steps agree with a point followed in BigInts', () => {
+  const spiral = DIVES[1];
+  // the second is a small copy of the whole set, where points keep coming back to within 1e-16 of 0
+  for (const [re, im, width] of [
+    [spiral.re, spiral.im, 1e-100],
+    [spiral.re, spiral.im, 1e-280],
+    ['-0.091269003598125702544440246514458140539894367138164', '0.653752177203535327052093810137519198348660407333211', 2e-32],
+  ]) {
+    const maxIter = iterationsFor(width);
+    const bits = Math.min(1000, Math.ceil(50 - Math.log2(width)));
+    const orbit = referenceOrbit(fix(re), fix(im), maxIter, 'mandelbrot', bits);
+    const table = jumpTable(orbit, width, true);
+    const rand = rng(4);
+    let [close, turns, steps] = [0, 0, 0];
+    const n = 100;
+    for (let k = 0; k < n; k++) {
+      const [dx, dy] = [(rand() - 0.5) * width, (rand() - 0.5) * width];
+      const b = perturb(orbit, dx, dy, maxIter);
+      const [a, t] = farJumps(orbit, table, [dx, dy], maxIter);
+      if (a < 0 === b < 0 && Math.abs(a - b) <= 0.02 * b + 0.05) close++;
+      turns += t;
+      steps += b < 0 ? maxIter : b;
+      if (k > 5) continue;
+      const own = referenceOrbit(fix(re) + fix(dx), fix(im) + fix(dy), maxIter, 'mandelbrot', bits);
+      const out = own.findIndex((x, j) => j % 3 === 0 && x * x + own[j + 1] ** 2 > BAILOUT);
+      const c = out < 0 ? -1 : smoothIter(out / 3 - 1, own[out] ** 2 + own[out + 1] ** 2);
+      assert.ok(b < 0 === c < 0 && Math.abs(b - c) <= 0.02 * c + 0.05, `${width}: ${b}, or ${c} in BigInts`);
+    }
+    assert.ok(close >= 0.93 * n, `${width}: ${close} of ${n} agree`);
+    assert.ok(turns < steps / 3, `${width}: ${turns} turns for ${steps} steps`);
+  }
+});
+
+test('the dives that go all the way have the digits for it', () => {
+  const endless = DIVES.filter((d) => d.width === narrowest('mandelbrot'));
+  assert.equal(endless.length, 4);
+  for (const { name, re, im, width } of endless) {
+    // a slip in the last digit that counts would throw the orbit off its cycle by the time the view is that small
+    const orbit = referenceOrbit(fix(re), fix(im), iterationsFor(width), 'mandelbrot', 1000);
+    let [m, grown] = [1, 0];
+    for (; grown < -Math.log2(width); m++) grown += Math.log2(2 * Math.hypot(orbit[3 * m], orbit[3 * m + 1]));
+    assert.ok(Math.hypot(orbit[3 * m] - orbit[3 * m - 6], orbit[3 * m + 1] - orbit[3 * m - 5]) < 1e-9, name);
+  }
+});
+
+test('coordinates keep all their digits, and only take numbers', () => {
+  assert.equal(num(fix(-0.7453)), -0.7453);
+  assert.equal(num(fix('3e-290')), 3e-290);
+  assert.equal(num(fix('-0.5') + fix(1e-200) - fix(-0.5)), 1e-200);
+  assert.equal(decimal(fix('-0.05'), 3), '-0.049'); // cut off, not rounded
+  for (const { re } of DIVES.slice(0, 4)) assert.equal(decimal(fix(re) + (fix(re) < 0n ? -1n : 1n), 300), re);
+  for (const junk of ['', '-', '.', 'abc', '1.2.3', '1e', 'Infinity', NaN, undefined]) assert.equal(fix(junk), null, String(junk));
 });
 
 test('iteration limits grow with depth and stay bounded', () => {
@@ -285,6 +368,7 @@ test('iteration limits grow with depth and stay bounded', () => {
     last = n;
   }
   assert.ok(last <= 6000);
+  assert.ok(iterationsFor(1e-280) > 18.25 * Math.log2(3.6 / 1e-280), 'the double spiral takes 18.25 a doubling');
 });
 
 test('zoom reads like a person would write it', () => {

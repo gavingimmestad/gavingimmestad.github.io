@@ -1,14 +1,12 @@
 // The hero: an autopilot that dives through famous places, and an explore mode you can steer.
 
 import { FractalRenderer } from './fractal.js';
-import { DIVES, FORMULAS, PALETTE_NAMES, formatZoom, iterationsFor } from './math.js';
+import { DIVES, FORMULAS, PALETTE_NAMES, decimal, fix, formatZoom, iterationsFor, narrowest, num } from './math.js';
 
 const FORMULA_NAMES = Object.keys(FORMULAS);
 
-const RATE = 0.9; // average doublings of zoom per second during a dive
-const HOLD = 4; // seconds at the bottom of a dive before the next one
+const RATE = 0.9; // doublings of zoom per second during a dive
 const FADE = 700; // ms, matches the CSS opacity transition
-const MIN_WIDTH = 2e-13; // past this, doubles run out of digits for the centre
 const CELL_W = 9; // ASCII cells in CSS pixels, twice as tall as wide
 const CELL_H = 18;
 const STILL = { re: -0.7453, im: 0.1127, width: 0.012, formula: 'mandelbrot', palette: 'ocean' };
@@ -42,6 +40,9 @@ export class Pacer {
   }
 }
 
+/** A view's place from numbers or decimals. */
+const place = ({ re, im, width }) => ({ re: fix(re), im: fix(im), width });
+
 export function startHero(hero) {
   const $ = (sel) => hero.querySelector(sel);
   const canvas = $('#fractal');
@@ -65,7 +66,7 @@ export function startHero(hero) {
   for (const [name, f] of Object.entries(FORMULAS)) formulaSelect.add(new Option(f.label, name));
 
   const state = {
-    view: reduceMotion ? { ...STILL } : { ...FORMULAS.mandelbrot.home, formula: 'mandelbrot', palette: DIVES[0].palette },
+    view: reduceMotion ? { ...STILL, ...place(STILL) } : { ...place(FORMULAS.mandelbrot.home), formula: 'mandelbrot', palette: DIVES[0].palette },
     label: reduceMotion ? 'Seahorse Valley' : '',
     autopilot: !reduceMotion,
     plan: null,
@@ -88,19 +89,27 @@ export function startHero(hero) {
     const formula = dive.formula ?? 'mandelbrot';
     const home = FORMULAS[formula].home;
     const doublings = Math.log2(home.width / dive.width);
-    return { dive, formula, home, doublings, start: now, duration: doublings / RATE };
+    const target = place(dive);
+    return { dive, formula, home, target, aside: [home.re - num(target.re), home.im - num(target.im)], doublings, start: now };
   }
 
-  /** Zoom in on the target with an ease in and out, drifting it to the middle by the end. */
+  /** How many times a dive has doubled the zoom by now. It gathers speed for two seconds, and then never lets up. */
+  function depth(plan, now) {
+    const s = Math.max(0, (now - plan.start) / 1000);
+    return RATE * (s < 2 ? (s * s) / 4 : s - 1);
+  }
+
+  /** Zoom in on the target, drifting it to the middle on the way. */
   function planView(plan, now) {
-    const t = Math.min(1, (now - plan.start) / 1000 / plan.duration);
+    const z = depth(plan, now);
+    const t = Math.min(1, z / Math.min(12, plan.doublings));
     const e = t * t * (3 - 2 * t);
-    const k = 2 ** (-plan.doublings * e);
-    const { dive, home } = plan;
+    const k = 2 ** -z;
+    const { home, target, aside, dive } = plan;
     // k alone would pin the target where it sat at the start: far off-centre for the antenna's copies
     return {
-      re: dive.re + (home.re - dive.re) * k * (1 - e),
-      im: dive.im + (home.im - dive.im) * k * (1 - e),
+      re: target.re + fix(aside[0] * k * (1 - e)),
+      im: target.im + fix(aside[1] * k * (1 - e)),
       width: home.width * k,
       formula: plan.formula,
       palette: state.userPalette ?? dive.palette,
@@ -142,16 +151,14 @@ export function startHero(hero) {
     const r = box();
     const v = state.view;
     const s = v.width / r.width;
-    const re = v.re + (px - r.width / 2) * s;
-    const im = v.im + flip() * (r.height / 2 - py) * s;
-    const width = Math.min(FORMULAS[v.formula].home.width * 1.6, Math.max(MIN_WIDTH, v.width * factor));
-    const f = width / v.width;
-    setView({ ...v, re: re + (v.re - re) * f, im: im + (v.im - im) * f, width });
+    const width = Math.min(FORMULAS[v.formula].home.width * 1.6, Math.max(narrowest(v.formula), v.width * factor));
+    const f = 1 - width / v.width;
+    setView({ ...v, re: v.re + fix((px - r.width / 2) * s * f), im: v.im + fix(flip() * (r.height / 2 - py) * s * f), width });
   }
 
   function panBy(dx, dy) {
     const s = state.view.width / box().width;
-    setView({ ...state.view, re: state.view.re - dx * s, im: state.view.im + flip() * dy * s });
+    setView({ ...state.view, re: state.view.re - fix(dx * s), im: state.view.im + fix(flip() * dy * s) });
   }
 
   function animateZoom(px, py, factor, ms = 380) {
@@ -162,7 +169,7 @@ export function startHero(hero) {
   function goHome(formula = state.view.formula) {
     setAutopilot(false);
     const palette = state.userPalette ?? state.view.palette;
-    setView({ ...FORMULAS[formula].home, formula, palette });
+    setView({ ...place(FORMULAS[formula].home), formula, palette });
     formulaSelect.value = formula;
     state.label = '';
   }
@@ -271,17 +278,18 @@ export function startHero(hero) {
     hashTimer = setTimeout(() => {
       if (!state.exploring || state.autopilot) return;
       const v = state.view;
-      history.replaceState(null, '', `#view=${v.re},${v.im},${v.width},${v.formula},${v.palette}`);
+      const places = Math.max(6, Math.ceil(5 - Math.log10(v.width)));
+      history.replaceState(null, '', `#view=${decimal(v.re, places)},${decimal(v.im, places)},${v.width},${v.formula},${v.palette}`);
     }, 400);
   }
 
   function viewFromHash() {
     const m = location.hash.match(/^#view=([^,]+),([^,]+),([^,]+),(\w+),(\w+)$/);
     if (!m) return null;
-    const [re, im, width] = m.slice(1, 4).map(Number);
+    const { re, im, width } = place({ re: m[1], im: m[2], width: Number(m[3]) });
     const formula = m[4] in FORMULAS ? m[4] : 'mandelbrot';
     const palette = PALETTE_NAMES.includes(m[5]) ? m[5] : 'rainbow';
-    if (![re, im, width].every(Number.isFinite) || width < MIN_WIDTH || width > 10) return null;
+    if (re === null || im === null || !Number.isFinite(num(re) + num(im)) || !(width >= narrowest(formula) && width <= 10)) return null;
     return { re, im, width, formula, palette };
   }
 
@@ -348,8 +356,9 @@ export function startHero(hero) {
     let text;
     if (state.autopilot && state.plan) text = `Autopilot · ${state.plan.dive.name} · ${zoom} · ${iters}`;
     else if (state.exploring) {
-      const deepest = v.width <= MIN_WIDTH * 1.01 ? ' · as deep as doubles go' : '';
-      text = `${FORMULAS[v.formula].label} · ${zoom} · re ${v.re.toPrecision(15)} · im ${v.im.toPrecision(15)} · ${iters}${deepest}`;
+      const deepest = v.width <= narrowest(v.formula) * 1.01 ? ' · as deep as it goes' : '';
+      const more = v.width < 1e-12 ? '…' : '';
+      text = `${FORMULAS[v.formula].label} · ${zoom} · re ${num(v.re).toPrecision(15)}${more} · im ${num(v.im).toPrecision(15)}${more} · ${iters}${deepest}`;
     } else text = `${state.label || FORMULAS[v.formula].label} · ${zoom} · ${iters}`;
     if (readout.textContent !== text) readout.textContent = text;
   }
@@ -357,11 +366,11 @@ export function startHero(hero) {
   let last = performance.now();
   let wasMoving = false;
   let before = state.view;
+  let asleep = false; // scrolled out of sight: no frames at all, until the observer below asks for one
   function frame(now) {
-    if (state.lost) return;
+    asleep = !state.visible && !state.exploring;
+    if (state.lost || asleep) return;
     requestAnimationFrame(frame);
-    const active = (state.visible && !document.hidden) || state.exploring;
-    if (!active) return;
     const dt = now - last;
     last = now;
     if (dt > 250 && state.plan) state.plan.start += dt; // paused: don't skip ahead
@@ -369,7 +378,7 @@ export function startHero(hero) {
 
     if (state.autopilot) {
       if (!state.plan) state.plan = newPlan(now);
-      if ((now - state.plan.start) / 1000 > state.plan.duration + HOLD) fadeThen(() => (state.plan = newPlan(performance.now())));
+      if (depth(state.plan, now) > state.plan.doublings) fadeThen(() => (state.plan = newPlan(performance.now())));
       state.view = planView(state.plan, now);
       state.cycle = reduceMotion ? 0 : (now / 1000) * 0.012;
       if (!state.userPalette && paletteSelect.value !== state.view.palette) paletteSelect.value = state.view.palette;
@@ -402,7 +411,10 @@ export function startHero(hero) {
   });
   new IntersectionObserver(([entry]) => {
     state.visible = entry.isIntersecting;
-    if (state.visible) state.dirty = true;
+    if (!state.visible) return;
+    state.dirty = true;
+    if (asleep) requestAnimationFrame(frame);
+    asleep = false;
   }).observe(hero);
   window.addEventListener('resize', () => (state.dirty = true));
 

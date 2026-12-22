@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>lookout · check a link, a photo or a text</title>
+    <meta name="description" content="See where a link really goes, what a photo says about you, and which passwords are in a text you're about to paste. It all stays on your device." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="lookout" />
+    <meta property="og:description" content="Where does that link really go? What does that photo say about you? Three checks that never leave your device." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/lookout.jpg" />
+    <meta property="og:image:alt" content="The lookout page, with a link that pretends to be PayPal pasted in" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="../ballast/">ballast</a>
+        <a href="../recalc/">recalc</a>
+        <a href="../tenor/">tenor</a>
+        <a href="../covenant/">covenant</a>
+        <a href="../joinery/">joinery</a>
+        <a href="./" aria-current="page">lookout</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Security · privacy · zero dependencies</p>
+        <h1>lookout</h1>
+        <p class="lede">Three checks for before you click, post or paste: where a link really goes, what a photo says about you, and which passwords are in a text. Nothing you put in here leaves your device. The page's own rules forbid it to connect to anything, and your browser enforces them.</p>
+        <nav class="toc" aria-label="On this page"><a href="#link">A link</a><a href="#photo">A photo</a><a href="#text">A text</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <h2 id="link">Before you click a link</h2>
+      <section class="app-panel" id="program" aria-labelledby="link">
+        <label class="ask">Right-click the link, copy its address, and paste it here. It won't be opened.
+          <input id="url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        </label>
+        <div class="app-bar" id="links" role="group" aria-label="Links to try"></div>
+        <div class="finds" id="link-out" aria-live="polite"></div>
+      </section>
+      <p class="app-note">It judges the address and nothing else, so a clean answer doesn't make a site honest. It knows 26 names that are often faked. For any other, read the site it prints and ask whether it's the one you expected.</p>
+
+      <h2 id="photo">Before you post a photo</h2>
+      <section class="app-panel" aria-labelledby="photo">
+        <div class="drop" id="drop">
+          <label>Choose a photo, or drop one here. JPEG, PNG and WebP.
+            <input id="file" type="file" accept=".jpg,.jpeg,.jfif,.png,.webp,image/jpeg,image/png,image/webp" />
+          </label>
+          <button type="button" class="chip" id="sample">Use an example</button>
+        </div>
+        <div class="shot" id="shot" hidden>
+          <img id="preview" alt="The photo you chose" />
+          <div>
+            <div class="finds" id="photo-out" aria-live="polite"></div>
+            <a class="btn primary" id="save" hidden>Save a clean copy</a>
+          </div>
+        </div>
+      </section>
+      <p class="app-note">The clean copy has the same pixels, not compressed again, and stays the right way up. It can't help with what the picture shows: a street sign or a school shirt says as much as a GPS position. An iPhone's HEIC photos have to be exported as JPEG first.</p>
+
+      <h2 id="text">Before you paste a text</h2>
+      <section class="app-panel" aria-labelledby="text">
+        <label class="ask">Code, a log, a settings file: whatever is about to go into a chat, a forum or a public repo.
+          <textarea id="words" rows="9" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        </label>
+        <div class="finds" id="text-out" aria-live="polite"></div>
+        <div class="app-bar">
+          <button type="button" class="chip" id="copy">Copy it with those blanked out</button>
+          <button type="button" class="chip" id="wipe">Clear</button>
+          <span class="gap"></span>
+          <span id="copied" role="status"></span>
+        </div>
+      </section>
+      <p class="app-note">It knows 15 kinds of key and token by their shape, and finds passwords by what is written around them. One it has never seen the like of gets past, so read the text yourself too. If a real key has already been shared, blanking it out is too late: replace it.</p>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>Reading a link backwards</h3><p>What matters in an address is the end of the site's name, just before the first slash. paypal.com.secure-login.ru belongs to whoever registered secure-login.ru. The browser takes the link apart here, so the page sees what the browser would open.</p></li>
+        <li><h3>Letters that lie</h3><p>The а in аpple.com can be Cyrillic. Browsers send such names in plain letters starting with xn--. The page turns those back, swaps every lookalike for the letter it copies, and sees whether a well-known name comes out.</p></li>
+        <li><h3>Links in links</h3><p>Mail filters and Google wrap a link in one of their own. The page unwraps it, reads the one inside, and gives the address back without its tracking.</p></li>
+        <li><h3>What's in a photo</h3><p>A phone writes where it was, when, and often what it is into every picture. The file is a row of labelled parts. The copy keeps only those that draw the picture, so a kind of note nobody has heard of yet is left out too.</p></li>
+        <li><h3>Checked twice</h3><p>The clean copy is read again before you get it. If anything would still be in it, there is no copy.</p></li>
+        <li><h3>Two programs, one answer</h3><p>The same rules run in opsec, a command-line tool in Python. The tests give both the same 94 links, texts and photos, and every answer has to match, down to the last byte of each photo.</p></li>
+      </ul>
+      <p class="app-note"><a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/lookout">The source</a> is link.js, photo.js and text.js, one for each check, and app.js for this page.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>
