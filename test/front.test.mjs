@@ -7,7 +7,6 @@ import ballast from '../ballast/results.js';
 import { makeStructure } from '../contagion/model.js';
 import { crises } from '../contagion/remedies.js';
 import { ASKED, COMPANY, price, simulate, year } from '../covenant/engine.js';
-import { BRANDS, SECRETS } from '../lookout/rules.js';
 import results from '../matchbook/results.js';
 import { comparePlans } from '../payoff/loan.js';
 import { Chain } from '../chain/engine.js';
@@ -29,7 +28,6 @@ test('the numbers on the program cards are the ones the programs give', () => {
   const [matchbook, recalc, joinery] = ['matchbook', 'recalc', 'joinery'].map((name) => read(`${name}/index.html`));
   const all = [...plans()].map((plan) => judge(after(plan)).ok);
   const python = 11 * JSON.parse(read('test/tenor.json')).plans.length; // six shocks, a year's income and four moves in it
-  const opsec = Object.values(JSON.parse(read('test/lookout.json'))).flat().length;
   const [asked, better] = [ASKED, { ...ASKED, years: 10, keep: 1900 }].map((loan) => ({ loan, risk: simulate(COMPANY, loan) }));
   const profit = (sales) => year(COMPANY, ASKED, sales * COMPANY.sales.at(-1)).ebitda;
   const companies = unpack(JSON.parse(read('sieve/companies.json')));
@@ -56,7 +54,6 @@ test('the numbers on the program cards are the ones the programs give', () => {
     '1,189 of 1,200', /interest rate<\/th><td>1,804<\/td><td>([\d.]+ ms)/.exec(recalc)[1], String(Object.keys(FUNCTIONS).length),
     /After ([\d,]+) of them, every answer matches/.exec(joinery)[1], /Everything<\/th><td>[\d,]+<\/td><td>([\d.]+ ms)/.exec(joinery)[1], '44 of 48',
     '100 times', `28 of ${matched[1].length}`, String(METHODS.length),
-    `${opsec} of ${opsec}`, String(Object.keys(BRANDS).length), String(SECRETS.length),
   ]);
   assert.match(recalc, /same 1,200 formulas[^]*1,189 came out the same/);
   assert.match(joinery, /in 48 places[^]*They caught 44/);

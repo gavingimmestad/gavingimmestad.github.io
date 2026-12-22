@@ -388,14 +388,6 @@ main { position: relative; }
 .live.sql table { height: auto; }
 .live.sql tr:nth-child(n) td { padding: 2px 6px; border-width: 1px 0 0; color: #d5d9e6; font-weight: 400; }
 .live.sql td:first-child { text-align: left; }
-.live.link { padding: 20px 20px 0; }
-.live.link pre { min-height: 3.1em; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: 8px; overflow-wrap: anywhere; }
-.live.link ul { list-style: none; display: grid; gap: 9px; margin: 14px 0 0; padding: 0; font-size: 0.8rem; line-height: 1.4; }
-.live.link li { display: grid; grid-template-columns: 14px 74px 1fr; gap: 8px; color: var(--muted); }
-.live.link b { color: var(--text); }
-.live.link .info > :last-child { color: var(--c1); }
-.live.link .bad :is(b, .mark) { color: #ff8fa3; }
-.live.link .look .mark { color: #ffd38a; }
 .live.sql tr:nth-child(n) td:last-child { color: var(--c1); }
 .sql .key { color: #c9b4ff; }
 .sql .call { color: #5ee7ff; }
