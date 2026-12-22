@@ -288,8 +288,8 @@ async function darts(canvas, still) {
 }
 
 // sieve's "Good businesses", one rule at a time, and how many companies are left. test/front.test.mjs works these out again
-const LEFT = [['US companies up to $100 billion, banks left out', 2155], ['Earn 15% on their capital', 346], ['…and keep 8% of sales as cash', 227], ['…and owe under 60% of what they own', 138],
-  ['…and made money five years running', 108], ['…and are worth $300m, with no warnings', 96]];
+const LEFT = [['US companies up to $100 billion, banks left out', 2109], ['Earn 15% on their capital', 342], ['…and keep 8% of sales as cash', 225], ['…and owe under 60% of what they own', 136],
+  ['…and made money five years running', 106], ['…and are worth $300m, with no warnings', 96]];
 
 async function sieve(canvas, still) {
   const { random } = await import('./random.js');

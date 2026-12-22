@@ -9,7 +9,6 @@ const TRIES = ['AAPL', 'BA', 'WMT', 'TSM', 'NVDA', 'Boeing 737', 'Amazon Web Ser
 const plural = (n, word) => `${n} ${n === 1 ? word : word.endsWith('y') ? `${word.slice(0, -1)}ies` : `${word}s`}`;
 const listed = (words) => (words.length > 1 ? `${words.slice(0, -1).join(', ')} and ${words.at(-1)}` : words[0] ?? '');
 let chain;
-let at;
 
 function make(tag, text, attrs = {}) {
   const node = document.createElement(tag);
@@ -89,11 +88,12 @@ function showCompany(c) {
   side($('right'), c.customers, 'Nobody here says so, and neither does it.');
   $('at').textContent = c.id;
   $('at-about').textContent = [c.id === c.name ? null : c.name, c.sector].filter(Boolean).join(' · ');
-  const runs = c.uses.length ? ` It names ${listed(c.uses.map((u) => u.id))} among what it uses.` : '';
+  const [uses, names] = ['uses', 'names'].map((how) => c.uses.map((u) => u.id).filter((id) => chain.product(id).how === how));
+  const runs = `${uses.length ? ` It says it uses ${listed(uses)}.` : ''}${names.length ? ` It ${uses.length ? 'also ' : ''}names ${listed(names)}.` : ''}`;
   const sells = c.sells.some((p) => chain.product(p.id).users.length) ? ` ${listed(c.sells.map((p) => chain.product(p.id)).filter((p) => p.users.length).map((p) => `${p.users.length} ${p.how === 'uses' ? (p.users.length === 1 ? 'says it uses' : 'say they use') : p.users.length === 1 ? 'names' : 'name'} ${p.id}`))}.` : '';
   const sides = [[c.suppliers, 'supplier'], [c.customers, 'customer']].filter(([links]) => links.length).map(([links, word]) => plural(links.length, word));
   $('story').textContent = `${sides.length ? `${listed(sides)} of ${tidy(c.name)} ${c.suppliers.length + c.customers.length === 1 ? 'turns' : 'turn'} up in yearly reports.` : `No suppliers or customers of ${tidy(c.name)} are named in the reports.`}${runs}${sells}`;
-  evidence([...c.suppliers.map((link) => ({ what: `${link.id} supplies ${c.id}`, link })), ...c.customers.map((link) => ({ what: `${c.id} supplies ${link.id}`, link })), ...c.uses.map((link) => ({ what: `${c.id} uses ${link.id}`, link }))]);
+  evidence([...c.suppliers.map((link) => ({ what: `${link.id} supplies ${c.id}`, link })), ...c.customers.map((link) => ({ what: `${c.id} supplies ${link.id}`, link })), ...c.uses.map((link) => ({ what: `${c.id} ${chain.product(link.id).how} ${link.id}`, link }))]);
   const waves = chain.ripple(c.id, 2); // a third step is nearly everyone who rents a computer
   $('stop-about').textContent = waves.length ? `Say ${tidy(c.name)} couldn't deliver tomorrow. These are the companies known to buy from it, then the ones that buy from them. It says who to worry about first, not how badly they'd be hurt.` : `Nobody here is known to buy from ${tidy(c.name)}, so there's nobody to follow.`;
   $('steps').replaceChildren(...waves.map((ids, i) => {
@@ -135,7 +135,6 @@ function go(id, push = true) {
   const company = chain.company(id);
   const product = company ? null : chain.product(id);
   if (!company && !product) return false;
-  at = id;
   $('find-about').textContent = '';
   $('find').value = '';
   if (company) showCompany(company); else showProduct(product);
@@ -143,6 +142,12 @@ function go(id, push = true) {
   wires();
   if (push) history.pushState(null, '', `?at=${encodeURIComponent(id)}`);
   return true;
+}
+
+/** The company or product in the address, however its letters are typed. */
+function asked() {
+  const text = new URLSearchParams(location.search).get('at');
+  return [...chain.nodes.keys(), ...chain.goods.keys()].find((id) => id.toLowerCase() === text?.toLowerCase()) ?? text;
 }
 
 function compare() {
@@ -168,7 +173,7 @@ $('search').addEventListener('submit', (e) => {
   if (id) go(id); else $('find-about').textContent = `Nothing called "${text}" here. Try a ticker, or part of a name.`;
 });
 $('pair').addEventListener('submit', (e) => { e.preventDefault(); compare(); });
-addEventListener('popstate', () => go(new URLSearchParams(location.search).get('at') ?? TRIES[0], false));
+addEventListener('popstate', () => go(asked() ?? TRIES[0], false));
 
 try {
   const reply = await fetch('links.json');
@@ -188,10 +193,10 @@ try {
   }));
   [$('first').value, $('second').value] = ['NVDA', 'AMD'];
   compare();
-  const asked = new URLSearchParams(location.search).get('at');
-  if (!asked || !go(asked, false)) {
+  const first = asked();
+  if (!first || !go(first, false)) {
     go(TRIES[0], false);
-    if (asked) $('find-about').textContent = `No report here names ${asked}, or is by it.`;
+    if (first) $('find-about').textContent = `No report here names ${first}, or is by it.`;
   }
   onResize($('map'), wires);
 } catch (error) {

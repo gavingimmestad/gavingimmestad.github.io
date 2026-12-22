@@ -1,10 +1,12 @@
 // The page: rules to sort a few thousand companies by, prices to paste in, and one company up close.
 import { fillTable, lineChart, niceDomain, onResize, percent } from '../js/charts.js';
-import { checks, fits, flags, LARGEST, measure, prices, promised, rank, toCSV, unpack, value } from './engine.js';
+import { checks, fits, flags, LARGEST, measure, prices, promised, rank, toCSV, unchecked, unpack, value } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
 const [LIVE, REFERENCE, OTHER] = ['#22a9d0', '#9b7bff', '#ff6ad5'];
 const SHOWN = 50;
+const LEFT_OUT = 'Banks, funds, landlords, foreign companies and very small ones are left out.';
+const ABOUT = { losses: 'losses', cash: 'running out of cash', burning: 'profit that never became cash', shares: 'new shares', interest: 'interest', owes: 'debts', shrinking: 'falling sales' };
 const pct = (x, places = 0) => (x === null || x === undefined ? '?' : percent(x, places));
 const dollars = (m) => { // from millions
   if (m === null || m === undefined) return '?';
@@ -86,13 +88,13 @@ function drawYears() {
   const xs = c.sales.map((_, i) => Number(c.end.slice(0, 4)) - c.sales.length + 1 + i); // by the year each one ended in
   const lines = [[LIVE, 'sales', c.sales], [REFERENCE, 'profit', c.net], [OTHER, 'cash left over', c.cash_in.map((v, i) => (v === null || c.spent[i] === null ? null : v - c.spent[i]))]];
   const known = lines.flatMap(([, , l]) => l).filter((v) => v !== null);
-  // a year nobody reported is drawn as a straight line between the years either side
-  const filled = (l) => l.map((v, i) => v ?? l.slice(0, i).findLast((x) => x !== null) ?? l.find((x) => x !== null) ?? 0);
+  // a year it didn't report is drawn level with the one before, and reads as a question mark. A line with nothing known isn't drawn.
+  const filled = (l) => l.map((v, i) => v ?? l.slice(0, i).findLast((x) => x !== null) ?? l.find((x) => x !== null));
   lineChart($('years'), {
     height: 260, left: 62, xs,
     x: { domain: [xs[0], xs.at(-1)], ticks: xs, format: String },
     y: { ...niceDomain(Math.min(0, ...known), Math.max(...known), 4), format: dollars },
-    series: lines.map(([color, , l]) => ({ color, values: filled(l) })),
+    series: lines.filter(([, , l]) => l.some((v) => v !== null)).map(([color, , l]) => ({ color, values: filled(l) })),
     tooltip: (i) => ({ title: String(xs[i]), rows: lines.map(([color, name, l]) => ({ color, value: dollars(l[i]), name })) }),
   });
 }
@@ -103,23 +105,25 @@ function drawPrice() {
   const wanted = Number($('wanted').value) / 100;
   const v = value(c, price);
   $('price-tiles').hidden = !v;
-  if (!v) { $('price-about').textContent = "Type today's price to see what it says. Prices aren't in the data: they aren't mine to give out."; return; }
+  if (!v) { $('price-about').textContent = price > 0 ? "It doesn't say how many shares there are, so a price can't say much." : "Type today's price to see what it says. Prices aren't in the data: they aren't mine to give out."; return; }
   $('says-size').textContent = dollars(v.size);
   $('says-pe').textContent = v.pe ? v.pe.toFixed(1) : 'none';
   $('says-pe-note').textContent = v.pe ? "years of last year's profit" : "it didn't make a profit";
   $('says-free').textContent = pct(v.free, 1);
-  $('says-ebit').textContent = v.ebit ? v.ebit.toFixed(1) : 'none';
+  $('says-ebit').textContent = v.ebit !== null ? v.ebit.toFixed(1) : c.operating.at(-1) !== null && c.operating.at(-1) <= 0 ? 'none' : '?';
   const { growth } = measure(c);
-  const need = wanted > 0.03 ? promised(v.size, v.cash, wanted) : null;
+  const enough = wanted >= 0.04; // the sums have it growing 2.5% for ever, and that has to be well under this
+  const need = enough ? promised(v.size, v.cash, wanted) : null;
   const did = growth === null ? '' : ` Its sales ${growth < 0 ? 'shrank' : 'grew'} ${percent(Math.abs(growth), 0)} a year over the last three.`;
   $('price-about').textContent = v.cash === null ? "It doesn't say how much cash it had left over, so there's nothing to work back from."
     : v.cash <= 0 ? 'It had no cash left over last year, so the whole price is a bet on that changing.'
+      : !enough ? 'Type what you want to earn a year, 4% or more.'
       : need === null ? `To earn ${percent(wanted, 0)} a year at this price, its cash would have to more than triple every year for ten years.`
         : `At this price, earning ${percent(wanted, 0)} a year takes cash that ${need < 0 ? 'shrinks no faster than' : 'grows'} ${percent(Math.abs(need), 0)} a year for ten years, then 2.5% for ever.${did}`;
 }
 
 function look(ticker) {
-  const c = companies.find((x) => x.ticker === ticker);
+  const c = companies.find((x) => x.ticker === ticker.toUpperCase());
   if (!c) return false;
   one = c;
   const m = measure(c);
@@ -135,10 +139,13 @@ function look(ticker) {
   }));
   $('passed-about').textContent = `${m.passed} of 9 checks passed`;
   const warnings = flags(c);
-  $('flags').replaceChildren(...(warnings.length ? warnings.map((f) => make('li', f.text)) : [make('li', 'None of the seven went up.', { class: 'quiet' })]));
+  const blind = unchecked(c).map((id) => ABOUT[id]).join(', ');
+  const quiet = blind ? `${warnings.length ? 'These' : 'None of the seven went up, but these'} couldn't be checked: ${blind}.` : warnings.length ? '' : 'None of the seven went up.';
+  $('flags').replaceChildren(...warnings.map((f) => make('li', f.text)), ...(quiet ? [make('li', quiet, { class: 'quiet' })] : []));
+  const paidOut = [['buybacks', c.buybacks.at(-1)], ['dividends', c.dividends.at(-1)]].filter(([, v]) => v !== null);
   fillTable($('numbers'), [['Earns on its capital', pct(m.capital), 'operating profit ÷ (assets − bills due this year)'], ['Gross profit on assets', pct(m.gross), 'gross profit ÷ assets'], ['Cash kept from sales', pct(m.margin), '(cash from the business − equipment) ÷ sales'],
     ['Sales growth a year', pct(m.growth), 'over three years'], ['Sales in the latest quarter', m.quarter === null ? '?' : percent(m.quarter, 0, true), 'against the same quarter a year before'], ['Owes', pct(m.owes), 'everything owed ÷ everything owned'],
-    ['Share count a year', m.dilution === null ? '?' : percent(m.dilution, 1, true), 'over three years. ? can mean a split or a merger'], ['Paid to shareholders', dollars((c.buybacks.at(-1) ?? 0) + (c.dividends.at(-1) ?? 0)), 'buybacks and dividends, last year']]);
+    ['Share count a year', m.dilution === null ? '?' : percent(m.dilution, 1, true), 'over three years. ? can mean a split or a merger'], ['Paid to shareholders', paidOut.length ? dollars(paidOut.reduce((sum, [, v]) => sum + v, 0)) : '?', paidOut.length ? `${paidOut.map(([name]) => name).join(' and ')}, last year` : 'buybacks and dividends, last year']]);
   $('price').value = paid.get(c.ticker) ?? '';
   drawYears();
   drawPrice();
@@ -150,7 +157,7 @@ function search() {
   const text = $('find').value.trim().toLowerCase();
   if (!text) return;
   const hit = companies.find((c) => c.ticker.toLowerCase() === text) ?? companies.find((c) => c.name.toLowerCase().startsWith(text)) ?? companies.find((c) => c.name.toLowerCase().includes(text));
-  $('find-about').textContent = hit && look(hit.ticker) ? '' : `"${$('find').value.trim()}" isn't here. Banks, funds, landlords and very small companies are left out.`;
+  $('find-about').textContent = hit && look(hit.ticker) ? '' : `"${$('find').value.trim()}" isn't here. ${LEFT_OUT}`;
 }
 
 for (const b of document.querySelectorAll('#starts button')) b.addEventListener('click', () => start(b.dataset.start));
@@ -187,7 +194,7 @@ try {
   if (asked && look(asked)) $('one').scrollIntoView();
   else {
     look(rows[0]?.company.ticker ?? companies[0].ticker);
-    if (asked) { $('find').value = asked; $('find-about').textContent = `${asked} isn't here. Banks, funds, landlords and very small companies are left out.`; $('one').scrollIntoView(); }
+    if (asked) { $('find').value = asked; $('find-about').textContent = `${asked} isn't here. ${LEFT_OUT}`; $('one').scrollIntoView(); }
   }
   onResize($('years'), drawYears);
 } catch (error) {

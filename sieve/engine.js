@@ -25,7 +25,6 @@ export function measure(c) {
     quarter: c.quarter && over(c.quarter[1], c.quarter[2]) !== null ? c.quarter[1] / c.quarter[2] - 1 : null,
     dilution: steady ? yearly(shares[3], shares[0], 3) : null,
     profits: c.net.filter((n) => n > 0).length,
-    years: c.net.filter((n) => n !== null).length,
     size: c.float,
     passed: checks(c).filter((x) => x.ok).length,
   };
@@ -38,7 +37,7 @@ export function checks(c) {
   const more = (a, b) => (both(a, b) ? a > b : null);
   const share = (field, by, when) => over(when(field), when(by));
   // owing nothing is as good as owing less
-  const debt = both(now('debt'), then('debt')) ? share('debt', 'assets', now) < share('debt', 'assets', then) || now('debt') === 0 : null;
+  const debt = now('debt') === 0 && both(then('debt')) ? true : more(share('debt', 'assets', then), share('debt', 'assets', now));
   return [
     ['profit', 'Made a profit', more(now('net'), 0)],
     ['cash', 'Brought in cash', more(now('cash_in'), 0)],
@@ -53,23 +52,26 @@ export function checks(c) {
   ].map(([id, name, ok]) => ({ id, name, ok }));
 }
 
-/** Things that have sunk companies before, worst first. */
-export function flags(c) {
+/** Seven things that have sunk companies before, worst first: [id, whether it's so, what to say]. null means it didn't report enough to tell. */
+function warnings(c) {
   const m = measure(c);
   const now = (field) => back(c[field]);
-  const lost = c.net.slice(-4).filter((n) => n < 0).length;
+  const years = c.net.slice(-4);
+  const lost = years.filter((n) => n < 0).length;
   const free = less(now('cash_in'), now('spent'));
-  const out = [];
-  const flag = (id, text) => out.push({ id, text });
-  if (lost >= 2) flag('losses', `Lost money in ${lost} of the last ${Math.min(4, c.net.length)} years`);
-  if (both(free, now('cash')) && free < 0 && now('cash') < -2 * free) flag('cash', `Has cash for about ${Math.max(1, Math.round((now('cash') / -free) * 12))} months at the rate it spent last year`);
-  if (now('net') > 0 && both(now('cash_in')) && now('cash_in') < now('net') / 2) flag('burning', 'Reports a profit, but less than half of it arrived as cash');
-  if (m.dilution !== null && m.dilution > 0.05) flag('shares', `Prints shares: ${(m.dilution * 100).toFixed(0)}% more each year`);
-  if (both(now('operating'), now('interest')) && now('interest') > 0 && now('operating') < 2 * now('interest')) flag('interest', "Its profit from the business barely covers its interest, or doesn't");
-  if (m.owes !== null && m.owes > 1) flag('owes', 'Owes more than everything it owns');
-  if (m.quarter !== null && m.quarter < -0.1) flag('shrinking', `Sales fell ${(-m.quarter * 100).toFixed(0)}% in the latest quarter`);
-  return out;
+  const when = (known, so) => (known ? so : null);
+  return [
+    ['losses', when(lost >= 2 || lost + years.filter((n) => n === null).length < 2, lost >= 2), `Lost money in ${lost} of the last ${years.length} years`],
+    ['cash', when(both(free) && (free >= 0 || both(now('cash'))), free < 0 && now('cash') < -2 * free), `Has cash for about ${Math.max(1, Math.round((now('cash') / -free) * 12))} months at the rate it spent last year`],
+    ['burning', when(both(now('net'), now('cash_in')), now('net') > 0 && now('cash_in') < now('net') / 2), 'Reports a profit, but less than half of it arrived as cash'],
+    ['shares', when(both(m.dilution), m.dilution > 0.05), `Prints shares: ${(m.dilution * 100).toFixed(0)}% more each year`],
+    ['interest', when(both(now('operating'), now('interest')), m.cover !== null && m.cover < 2), "Its profit from the business barely covers its interest, or doesn't"],
+    ['owes', when(both(m.owes), m.owes > 1), 'Owes more than everything it owns'],
+    ['shrinking', when(both(m.quarter), m.quarter < -0.1), `Sales fell ${(-m.quarter * 100).toFixed(0)}% in the latest quarter`],
+  ];
 }
+export const flags = (c) => warnings(c).filter(([, so]) => so).map(([id, , text]) => ({ id, text }));
+export const unchecked = (c) => warnings(c).filter(([, so]) => so === null).map(([id]) => id);
 
 /** What today's price says. The count is the one on the front of the latest report. */
 export function value(c, price) {
@@ -82,8 +84,7 @@ export function value(c, price) {
     size,
     pe: now('net') > 0 ? size / now('net') : null,
     free: over(free, size),
-    ebit: now('operating') > 0 ? (size + (now('debt') ?? 0) - (now('cash') ?? 0)) / now('operating') : null,
-    sales: over(size, now('sales')),
+    ebit: now('operating') > 0 && both(now('debt'), now('cash')) ? (size + now('debt') - now('cash')) / now('operating') : null,
     cash: free,
   };
 }
@@ -128,7 +129,7 @@ export function rank(companies, ids, paid = new Map()) {
   const rows = companies.map((company) => {
     const v = paid.has(company.ticker) ? value(company, paid.get(company.ticker)) : null;
     return { company, m: { ...measure(company), size: v?.size ?? company.float, free: v?.free ?? null }, v, places: {} };
-  }).filter((r) => (r.m.size ?? 0) <= LARGEST && (r.v || !r.company.big));
+  }).filter((r) => both(r.m.size) && r.m.size <= LARGEST && (r.v || !r.company.big));
   for (const { id, up } of wanted) {
     const known = rows.filter((r) => r.m[id] !== null).sort((a, b) => a.m[id] - b.m[id]);
     for (let i = 0; i < known.length;) { // equal values share a place
@@ -151,12 +152,19 @@ const COLUMNS = [['ticker', (r) => r.company.ticker], ['name', (r) => r.company.
 const cell = (v) => (typeof v === 'number' ? String(Number(v.toFixed(4))) : /[",\r\n]/.test(v ?? '') ? `"${v.replaceAll('"', '""')}"` : v ?? '');
 export const toCSV = (rows) => [COLUMNS.map(([name]) => name), ...rows.map((r) => COLUMNS.map(([, get]) => cell(get(r))))].map((line) => line.join(',')).join('\r\n') + '\r\n';
 
+/** 1,234.50, 31,50 or 1.234,50. A comma before three digits splits thousands, and any other is a decimal. */
+function amount(text) {
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(text)) return Number(text.replaceAll(',', ''));
+  if (/^(\d+|[1-9]\d{0,2}(\.\d{3})+),\d+$/.test(text)) return Number(text.replaceAll('.', '').replace(',', '.'));
+  return /^(\d+(\.\d+)?|\.\d+)$/.test(text) ? Number(text) : 0;
+}
+
 /** Tickers and prices out of whatever was pasted: two columns of a spreadsheet, a CSV, or one a line. */
 export function prices(text) {
   const out = new Map();
   for (const line of text.split(/\r?\n/)) {
-    const m = line.replace(/"/g, '').match(/^\s*([A-Za-z][A-Za-z.\-/]{0,7})[\s,;]+\$?\s*(\d[\d,]*(?:\.\d+)?|\.\d+)\s*$/);
-    if (m && Number(m[2].replaceAll(',', '')) > 0) out.set(m[1].toUpperCase().replace(/[./]/g, '-'), Number(m[2].replaceAll(',', '')));
+    const m = line.replace(/"/g, '').match(/^\s*([A-Za-z][A-Za-z.\-/]{0,7})[\s,;]+\$?\s*([\d.][\d.,]*)\s*$/);
+    if (m && amount(m[2]) > 0) out.set(m[1].toUpperCase().replace(/[./]/g, '-'), amount(m[2]));
   }
   return out;
 }

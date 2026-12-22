@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { greeks, hedge, price, spread, tree } from '../strike/engine.js';
+import { early, greeks, hedge, price, spread, tree } from '../strike/engine.js';
 
 const theirs = JSON.parse(readFileSync(new URL('strike.json', import.meta.url), 'utf8'));
 const near = (mine, wanted, within, what) => assert.ok(Math.abs(mine - wanted) <= within, `${what}: ${mine}, not ${wanted}`);
@@ -32,6 +32,14 @@ test('at the end it is worth what it pays, and nothing in between breaks', () =>
     assert.equal(price({ ...deal, kind: 'put', spot, t: 0 }), Math.max(0, 100 - spot));
     assert.equal(greeks({ ...deal, spot, t: 0 }).gamma, 0);
   }
+});
+
+test('using it early is worth something only when it is', () => {
+  const deal = { spot: 120, strike: 140, t: 0.75, vol: 0.8 };
+  assert.equal(early({ ...deal, kind: 'put', rate: 0 }), 0); // nothing to gain by getting the money sooner
+  for (const rate of [0, 0.05, 0.1]) assert.ok(early({ ...deal, kind: 'call', rate }) < 1e-9);
+  const put = { kind: 'put', spot: 36, strike: 40, t: 1, rate: 0.06, vol: 0.2 }; // Longstaff and Schwartz, 2001: 4.478 against 3.844
+  assert.ok(Math.abs(early(put) - 0.634) < 0.02, early(put));
 });
 
 test('hedging does not change the average, only how far lives stray from it', () => {

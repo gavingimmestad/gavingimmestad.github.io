@@ -15,7 +15,7 @@ export class Chain {
       if (!this.nodes.has(id)) this.nodes.set(id, { id, name, sector, suppliers: [], customers: [], uses: [], sells: [] });
       return this.nodes.get(id);
     };
-    const hubs = data.hubs.map((h) => node(h.ticker ?? h.name, h.name, h.sector));
+    const hubs = data.hubs.map((h) => Object.assign(node(h.ticker ?? h.name, h.name, h.sector), { also: h.also }));
     for (const [ticker, [name, sector]] of Object.entries(data.companies)) node(ticker, name, sector).full = name;
     const goods = data.products.map((p) => {
       const owner = hubs.find((h) => h.name === p.owner);
@@ -70,7 +70,7 @@ export class Chain {
   find(text) {
     const wanted = text.trim().toLowerCase();
     if (!wanted) return null;
-    const all = [...this.nodes.values()].flatMap((n) => [[n.id, n.name.toLowerCase()], [n.id, (n.full ?? n.name).toLowerCase()]]).concat([...this.goods.keys()].map((g) => [g, g.toLowerCase()]));
+    const all = [...this.nodes.values()].flatMap((n) => [n.name, n.full ?? n.name, ...(n.also ?? [])].map((name) => [n.id, name.toLowerCase()])).concat([...this.goods.keys()].map((g) => [g, g.toLowerCase()]));
     const hit = all.find(([id]) => id.toLowerCase() === wanted) ?? all.find(([, name]) => name === wanted) ?? all.find(([, name]) => name.startsWith(wanted)) ?? all.find(([, name]) => name.includes(wanted));
     return hit ? hit[0] : null;
   }

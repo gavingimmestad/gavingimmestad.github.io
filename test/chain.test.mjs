@@ -64,6 +64,7 @@ test('the real links have the ones everybody knows, the right way round', () => 
   users('Boeing 737', 'LUV'); users('Boeing 737', 'UAL'); users('Airbus A320', 'JBLU'); users('Pratt & Whitney GTF', 'ULCC'); users('Amazon Web Services', 'SONO'); users('Amazon Web Services', 'UPWK');
   // read the wrong way or the wrong sense once, and put right
   const not = (seller, buyer) => assert.ok(!names(real.company(buyer)?.suppliers ?? []).includes(seller), `${seller} doesn't supply ${buyer}`);
+  not('GM', 'ASPN'); assert.equal(real.find('alphabet'), 'GOOGL'); assert.equal(real.company('GOOG'), null); // one company, two kinds of share
   not('F', 'VC'); not('Airbus', 'HXL'); not('PEP', 'KO'); not('CALM', 'SHEL');
   assert.ok(real.product('F-35 Lightning').users.length < 60); // the accounts at the back of a report have a page F-35
 });

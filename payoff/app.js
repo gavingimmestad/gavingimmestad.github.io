@@ -41,7 +41,7 @@ function drawWays(loan) {
   const small = Math.max(10, Math.round(payment / 200) * 10); // about a twentieth of the payment
   const big = small * 20;
   const ways = [[`${whole(small)} a month`, { extraMonthly: small }], [`${whole(2 * small)} a month`, { extraMonthly: 2 * small }], ['Half every two weeks', { biweekly: true }],
-    [`${whole(big)} after the first year`, { lumpSum: big, lumpSumMonth: 12 }], [`${whole(big)} after ${plural(half, 'year')}`, { lumpSum: big, lumpSumMonth: half * 12 }]].filter(([, way]) => way.lumpSumMonth !== 0);
+    [`${whole(big)} after the first year`, { lumpSum: big, lumpSumMonth: 12 }], ...(half > 1 ? [[`${whole(big)} after ${plural(half, 'year')}`, { lumpSum: big, lumpSumMonth: half * 12 }]] : [])].filter(([, way]) => !way.lumpSum || way.lumpSumMonth < loan.years * 12); // not after it's paid off
   fillTable($('ways'), ways.map(([name, way]) => {
     const { plan, interestSaved, monthsSaved } = comparePlans({ ...plain, ...way });
     const paid = plan.rows.reduce((sum, row) => sum + row.extra, 0);
@@ -68,6 +68,7 @@ function show() {
   } catch (error) {
     if (!(error instanceof RangeError)) throw error;
     $('story').textContent = error.message;
+    for (const id of ['payment', 'interest', 'done', 'saved']) { $(id).textContent = '–'; $(`${id}-note`).textContent = ''; }
     return;
   }
   const { payment, planSummary: mine, baseSummary: plain, interestSaved, monthsSaved } = plans;

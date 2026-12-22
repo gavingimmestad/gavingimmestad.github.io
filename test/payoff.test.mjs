@@ -1,11 +1,13 @@
 // payoff's sums against recalc's PMT and NPER, which give Microsoft Excel's answers.
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { comparePlans as study, housingCosts } from '../payoff/loan.js';
 import { Sheet } from '../recalc/sheet.js';
 
 const excel = (formula) => new Sheet([['A1', formula]].map(([, text]) => [0, 0, text])).value(0, 0);
+const original = new URL('../../loan-calculator/amortization.js', import.meta.url); // not public, so only there on my computer
 const loan = { amount: 350000, ratePct: 6.5, years: 30, start: '2027-01' };
 
 test('the payment is the one a spreadsheet gives', () => {
@@ -34,4 +36,9 @@ test('paying extra does not bring forward the end of the mortgage insurance', ()
   const home = { amount: 350000, homeValue: 400000, pmiRatePct: 0.5 };
   const [plain, extra] = [study(loan), study({ ...loan, extraMonthly: 500 })];
   assert.equal(housingCosts(extra.plan.rows, home, extra.base.rows).pmiMonths, housingCosts(plain.plan.rows, home).pmiMonths);
+});
+
+test("the sums are the loan calculator's own", { skip: !existsSync(original) }, () => {
+  const sums = (url) => readFileSync(url, 'utf8').replaceAll('\r', '').replace(/^(\/\/.*\n)+/, '');
+  assert.equal(sums(new URL('../payoff/loan.js', import.meta.url)), sums(original));
 });

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { checks, fits, flags, LARGEST, measure, promised, prices, QUALITIES, rank, toCSV, unpack, value, worth } from '../sieve/engine.js';
+import { checks, fits, flags, LARGEST, measure, promised, prices, QUALITIES, rank, toCSV, unchecked, unpack, value, worth } from '../sieve/engine.js';
 
 const read = (path) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 const companies = unpack(read('../sieve/companies.json'));
@@ -20,7 +20,7 @@ test('a company worked out by hand', () => {
   near(m.gross, 0.6); near(m.capital, 200 / 800); near(m.margin, 160 / 1331); near(m.owes, 0.4); near(m.cover, 25); near(m.backed, 60 / 1000);
   near(m.growth, 0.1); // 1000 to 1331 is 10% three times
   near(m.dilution, (98 / 104) ** (1 / 3) - 1); near(m.quarter, 0.15);
-  assert.deepEqual([m.profits, m.years], [4, 4]);
+  assert.equal(m.profits, 4);
 });
 
 test("Piotroski's nine checks, passed and failed one at a time", () => {
@@ -40,6 +40,8 @@ test('what a company did not report is never a pass', () => {
   assert.deepEqual(checks(quiet).filter((x) => x.ok === null).map((x) => x.id), ['shares', 'gross']);
   const m = measure(quiet);
   assert.deepEqual([m.gross, m.dilution, m.cover], [null, null, null]);
+  const noAssets = with_({ assets: [900, 950, null, 1000] }); // so last year's debt can't be sized
+  assert.equal(checks(noAssets).find((x) => x.id === 'debt').ok, null);
 });
 
 test('a share count that doubles overnight is a split, not dilution', () => {
@@ -52,10 +54,19 @@ test('warnings go up when they should', () => {
   assert.deepEqual(flags(bad).map((f) => f.id), ['losses', 'cash', 'burning', 'shares', 'interest', 'shrinking']);
 });
 
+test('a warning that cannot be checked says so', () => {
+  assert.deepEqual(unchecked(good), []);
+  const quiet = with_({ interest: [null, null, null, null], cash: [null, null, null, null], shares: [100, 200, 300, 400], quarter: null });
+  assert.deepEqual([flags(quiet), unchecked(quiet)], [[], ['shares', 'interest', 'shrinking']]); // it has cash left over, so it can't be running out
+  assert.deepEqual(unchecked(with_({ cash: [null, null, null, null], spent: [30, 30, 40, 500] })), ['cash']);
+  assert.deepEqual(unchecked(with_({ net: [-5, null, 105, 150] })), ['losses']); // it could have been two
+});
+
 test('what a price says', () => {
   const v = value(good, 40); // 95 million shares at $40 is $3.8 billion, all in millions
   near(v.size, 3800); near(v.pe, 3800 / 150); near(v.free, 160 / 3800); near(v.ebit, (3800 + 120 - 120) / 200);
   assert.equal(value(with_({ net: [70, 85, 105, -10] }), 40).pe, null);
+  for (const field of ['debt', 'cash']) assert.equal(value(with_({ [field]: [null, null, null, null] }), 40).ebit, null, field); // not a company without any
 });
 
 test('the growth a price is counting on gives that price back', () => {
@@ -69,10 +80,17 @@ test('pasted prices are read however a spreadsheet writes them', () => {
   assert.deepEqual([...prices('AAPL\t$1,234.50\nbrk-b, 480.1\nBRK.A 720000\nTicker,Price\nXYZ #N/A\n\n"MSFT","410"')], [['AAPL', 1234.5], ['BRK-B', 480.1], ['BRK-A', 720000], ['MSFT', 410]]);
 });
 
+test('a comma is read as a decimal where it can only be one', () => {
+  assert.deepEqual([...prices('HRL\t24,10\nMAT;31,5\nCARG,"36,20"\nNVR 7.250,50\nTAP 0,755\nKHC 1,234\nAZO 1,234,567.5')],
+    [['HRL', 24.1], ['MAT', 31.5], ['CARG', 36.2], ['NVR', 7250.5], ['TAP', 0.755], ['KHC', 1234], ['AZO', 1234567.5]]);
+  assert.equal(prices('HRL 1,2,3\nMAT 1.2.3\nTAP ,').size, 0);
+});
+
 test('real companies match pandas', () => {
   const by = new Map(companies.map((c) => [c.ticker, c]));
   const theirs = Object.entries(read('sieve.json'));
   assert.equal(theirs.length, 80);
+  assert.deepEqual(Object.keys(theirs[0][1]).sort(), ['backed', 'capital', 'gross', 'growth', 'margin', 'owes']);
   for (const [ticker, row] of theirs) {
     const mine = measure(by.get(ticker));
     for (const [name, wanted] of Object.entries(row)) {
@@ -116,6 +134,7 @@ test('nothing over $100 billion is listed, by its filing or by the price typed i
   const grown = with_({ ticker: 'GROWN', big: 1 });
   assert.deepEqual(rank([grown, good], ['gross']).map((r) => r.company.ticker), ['GOOD']);
   assert.equal(rank([grown], ['gross'], new Map([['GROWN', 50]])).length, 1); // a price typed in is newer than the mark
+  assert.deepEqual(rank([with_({ float: null })], []), []); // nor one whose size nobody knows
   const listed = new Set(rank(companies, []).map((r) => r.company.ticker));
   for (const ticker of ['INTC', 'DELL', 'MRVL', 'NET', 'AAPL']) assert.ok(!listed.has(ticker) && companies.some((c) => c.ticker === ticker), ticker);
 });
@@ -139,6 +158,8 @@ test('the data is what the page says it is', () => {
   near(float('OLED'), 6792); near(float('MCRI'), 1200); near(float('NVDA'), 4000000); near(float('RPAY'), 399.7); near(float('WTTR'), 837.4);
   assert.equal(companies.find((c) => c.ticker === 'RPAY').shares.at(-1), 85.56);
   assert.ok(!companies.some((c) => c.ticker === 'JAKK'));
+  // three count their shares in thousands and don't say so
+  for (const [ticker, millions] of [['EVER', 37.75], ['BRKR', 151.8], ['TEM', 174.3]]) near(value(companies.find((c) => c.ticker === ticker), 1).size, millions, 1e-6, ticker);
   const abbott = companies.find((c) => c.ticker === 'ABT'); // from its 10-K for 2025
   assert.equal(abbott.sales.at(-1), 44330);
 });

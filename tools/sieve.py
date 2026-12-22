@@ -15,6 +15,7 @@ import pandas as pd
 from filings import ON_A_DAY, OVER_A_YEAR, YEARS, proper, sector
 
 ROOT = Path(__file__).resolve().parents[1]
+# shortcut: 2025 and 2026 are written into the code here and in filings.py, so both need a year added when most of 2026's reports are in
 FOLDER = Path(sys.argv[1])
 FIELDS = ["sales", "gross", "operating", "net", "cash_in", "spent", "interest", "buybacks", "dividends", "shares",
           "assets", "owed", "current", "due", "debt", "cash"]
@@ -104,6 +105,14 @@ def worth(filed: float | None, shares: float | None, assets: float) -> float | N
     return filed
 
 
+def counted(past: dict[int, dict], shares: float | None, size: float | None) -> None:
+    """Some count their shares in thousands, or millions, and don't say so. No share here costs $10,000: NVR's, the dearest, is under 8,000."""
+    while shares and (size or 0) / shares > 10_000:
+        shares *= 1000
+        for now in past.values():
+            now["shares"] = now["shares"] and now["shares"] * 1000
+
+
 def quarter(cik: int, table: dict) -> list | None:
     """The latest quarter's sales beside the same quarter a year before."""
     for q in (3, 2):
@@ -141,10 +150,12 @@ if __name__ == "__main__":
         if why:
             left[why] = left.get(why, 0) + 1
             continue
+        size = worth(floats.get(cik), now["shares"], now["assets"])
+        counted(past, now["shares"], size)
         years = sorted(past)[-5:]
         companies.append({
             "ticker": ticker, "name": proper(about["name"]), "sector": sector(sic), "what": about.get("sicDescription") or "", "cik": cik, "end": now["end"],
-            "float": millions(worth(floats.get(cik), now["shares"], now["assets"])), "big": int(ticker in OVER), "count": millions(counts.get(cik)), "quarter": lately,
+            "float": millions(size), "big": int(ticker in OVER), "count": millions(counts.get(cik)), "quarter": lately,
             **{f: [millions(past[y][f]) if y in past else None for y in range(years[0], latest + 1)] for f in FIELDS},
         })
     companies.sort(key=lambda c: c["ticker"])
@@ -155,7 +166,8 @@ if __name__ == "__main__":
     # the same measures again, by pandas, for the page's tests to match
     at = lambda f, back=0: pd.Series({c["ticker"]: (c[f][-1 - back] if len(c[f]) > back else None) for c in companies}, dtype=float)
     check = pd.DataFrame({
-        "gross": at("gross") / at("assets"), "capital": at("operating") / (at("assets") - at("due")).where(lambda left: left > 0),      # a return on less than nothing means nothing "margin": (at("cash_in") - at("spent")) / at("sales"),
+        "gross": at("gross") / at("assets"), "capital": at("operating") / (at("assets") - at("due")).where(lambda left: left > 0),      # a return on less than nothing means nothing
+        "margin": (at("cash_in") - at("spent")) / at("sales"),
         "owes": at("owed") / at("assets"), "growth": (at("sales") / at("sales", 3)) ** (1 / 3) - 1, "backed": (at("cash_in") - at("net")) / at("assets"),
     })
     pick = check.sample(80, random_state=1).sort_index()

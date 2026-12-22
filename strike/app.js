@@ -1,6 +1,6 @@
 // The page: an option to set up, a chart of what it's worth, and 2,000 lives of selling it.
 import { fillTable, lineChart, niceDomain, onResize, percent } from '../js/charts.js';
-import { greeks, hedge, payoff, price, spread, tree } from './engine.js';
+import { early, greeks, hedge, payoff, price, spread, tree } from './engine.js';
 
 const $ = (id) => document.getElementById(id);
 const [LIVE, REFERENCE] = ['#22a9d0', '#9b7bff'];
@@ -100,9 +100,9 @@ function show() {
   $('theta-note').textContent = 'theta, with nothing else changing';
   $('vega').textContent = dollars(g.vega / 100, true);
   $('vega-note').textContent = `vega: at ${set.vol + 1}% a year, not ${set.vol}%`;
-  const early = Math.max(cost, tree(d, 500, true));
-  $('early').textContent = dollars(early);
-  $('early-note').textContent = early - cost < 0.01 ? "no more: it's never worth using early" : `${dollars(early - cost)} more`;
+  const more = early(d);
+  $('early').textContent = dollars(cost + more);
+  $('early-note').textContent = more >= 0.005 ? `${dollars(more)} more` : d.kind === 'call' || !d.rate ? "no more: it's never worth using early" : 'less than a cent more';
   drawWorth(d);
   drawTree(d, cost);
   drawLives(d, cost);

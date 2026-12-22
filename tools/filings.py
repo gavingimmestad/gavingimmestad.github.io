@@ -23,10 +23,10 @@ YEARS = range(2019, 2027)
 OVER_A_YEAR = """RevenueFromContractWithCustomerExcludingAssessedTax Revenues RevenueFromContractWithCustomerIncludingAssessedTax SalesRevenueNet
     RevenuesNetOfInterestExpense NetIncomeLoss ProfitLoss OperatingIncomeLoss GrossProfit CostOfRevenue CostOfGoodsAndServicesSold
     NetCashProvidedByUsedInOperatingActivities PaymentsToAcquirePropertyPlantAndEquipment PaymentsToAcquireProductiveAssets
-    InterestExpense InterestExpenseNonoperating InterestExpenseDebt InterestPaidNet IncomeTaxExpenseBenefit PaymentsForRepurchaseOfCommonStock PaymentsOfDividends
-    PaymentsOfDividendsCommonStock ShareBasedCompensation""".split()
+    InterestExpense InterestExpenseNonoperating InterestExpenseDebt InterestPaidNet PaymentsForRepurchaseOfCommonStock PaymentsOfDividends
+    PaymentsOfDividendsCommonStock""".split()
 ON_A_DAY = """Assets Liabilities StockholdersEquity StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest AssetsCurrent LiabilitiesCurrent
-    LongTermDebt LongTermDebtNoncurrent LongTermDebtCurrent DebtCurrent CashAndCashEquivalentsAtCarryingValue RetainedEarningsAccumulatedDeficit""".split()
+    LongTermDebt LongTermDebtNoncurrent LongTermDebtCurrent DebtCurrent CashAndCashEquivalentsAtCarryingValue""".split()
 
 # SIC codes, in words people use: the last code of each stretch, and what it is
 SECTORS = [(999, "Farming"), (1299, "Mining"), (1399, "Oil and gas"), (1499, "Mining"), (1799, "Building"), (2199, "Food, drink and tobacco"),
@@ -59,7 +59,7 @@ def frames():
     yield from (("WeightedAverageNumberOfDilutedSharesOutstanding", "shares", f"CY{y}") for y in YEARS)
     for tag in ON_A_DAY:        # companies close their books in different months
         yield from ((tag, "USD", f"CY{y}Q{q}I") for y in YEARS for q in range(1, 5))
-    for tag in (*OVER_A_YEAR[:3], "NetIncomeLoss"):
+    for tag in OVER_A_YEAR[:3]:
         yield from ((tag, "USD", f"CY{y}Q{q}") for y in (2025, 2026) for q in (2, 3))
 
 

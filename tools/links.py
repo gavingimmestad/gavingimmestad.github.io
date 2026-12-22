@@ -27,7 +27,7 @@ BUYS = ["purchased from {}", "purchase from {}", "purchases from {}", "purchasin
 LEANS = ["rely on {}", "depend on {}", "dependent on {}", "reliance on {}"]
 SOLD_TO = ("Wholesale", "Drugs", "Oil and gas", "Transport")      # sellers lean on these as often as buyers do, so LEANS isn't asked about them
 # read and turned down: egg shells, rivals' market shares, a payment for a licence, and a warehouse firm that may be the one paying
-WRONG = ("CALM loss of Shell", "PEP The Coca-Cola Company represented", "PCVX Pfizer comprised", "IRON AbbVie comprised", "BTOC FedEx accounted for", "BTOC UPS accounted for")
+WRONG = ("CALM loss of Shell", "PEP The Coca-Cola Company represented", "PCVX Pfizer comprised", "IRON AbbVie comprised", "BTOC FedEx accounted for", "BTOC UPS accounted for", "ASPN GM represented")
 MADE = ["manufactured by {}", "fabricated by {}", "products from {}"]      # "made by {}" is left out: it's usually a payment
 USES = ["we use {}", "we utilize {}", "our use of {}", "use of {}", "using {}", "hosted on {}", "hosted by {}", "hosted in {}", "hosted with {}", "built on {}", "powered by {}", "run on {}", "runs on {}",
         "provided by {}", "rely on {}", "reliance on {}", "operate on {}", "deployed on {}", "migrated to {}", "implementation of {}", "implemented {}",
@@ -277,7 +277,7 @@ class Asker:
         groups = [wanted[i:i + 6] for i in range(0, len(wanted), 6)]
         some = [p for g, said in zip(groups, self.ask(groups)) if said["total"] for p in g]
         found = dict(zip(some, self.ask([[p] for p in some])))
-        for start in (100, 200, 300, 400):
+        for start in (100, 200, 300, 400):      # shortcut: stops at 500 reports a phrase, and the most any has is 48. Go on past that if one gets near it
             more = [p for p in some if found[p]["total"] > start]
             for p, said in zip(more, self.ask([[p] for p in more], start)):
                 found[p]["hits"] += said["hits"]
@@ -287,7 +287,7 @@ class Asker:
 def filer(hit: dict) -> tuple[str, str] | None:
     """('Hormel Foods Corp', 'HRL') from 'HORMEL FOODS CORP /DE/  (HRL)  (CIK 0000048465)'. None if it has no ticker."""
     m = re.match(r"(.*?)\s*\(([A-Z0-9.\-]+)(?:,[^)]*)?\)\s*\(CIK", hit["who"])
-    return (proper(m[1]), m[2]) if m else None
+    return (proper(m[1]), {"GOOG": "GOOGL"}.get(m[2], m[2])) if m else None      # Alphabet's two kinds of share
 
 
 if __name__ == "__main__":
@@ -299,7 +299,7 @@ if __name__ == "__main__":
     print(len(asked), "phrases", flush=True)
     found = asker.phrases(asked)
 
-    companies, reports, links = {}, {}, {}
+    companies, links = {}, {}
 
     def note(hit: dict, kind: str, other: int, words: str) -> None:
         if not (who := filer(hit)):
@@ -338,7 +338,7 @@ if __name__ == "__main__":
             del links[ticker, way, i]
     out = {
         "since": SINCE, "until": UNTIL, "companies": companies,
-        "hubs": [{"ticker": t or None, "name": names[0], "sector": kind} for t, kind, _, names in hubs],
+        "hubs": [{"ticker": t or None, "name": names[0], "also": names[1:], "sector": kind} for t, kind, _, names in hubs],
         "products": [{"name": names[0], "owner": owner, "kind": kind, "how": how} for owner, kind, how, names in products],
         # who wrote it, what they do (sells to, buys from or uses), number of the hub or product, their words, the report
         "links": [[t, kind, other, distinct(words)[:4], f"{cik}/{report.replace('-', '', 2).replace(':', '/')}"] for (t, kind, other), (_, report, words, cik) in sorted(links.items())],

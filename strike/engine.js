@@ -55,6 +55,9 @@ export function tree(deal, steps, early = false) {
   return values[0];
 }
 
+/** What being free to use it on any day adds. Both prices come from the same tree, so its roughness cancels out. */
+export const early = (deal, steps = 500) => tree(deal, steps, true) - tree(deal, steps);
+
 /**
  * Sell the option at the price its volatility gives, and hold as much stock as its delta says, put right `times` times on the way
  * (0 is never hedging at all). The stock really moves by `real`. Gives what's left at the end of each life.

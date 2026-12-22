@@ -33,6 +33,7 @@ test('the numbers on the program cards are the ones the programs give', () => {
   const companies = unpack(JSON.parse(read('sieve/companies.json')));
   const map = new Chain(JSON.parse(read('chain/links.json')));
   const rules = [{}, { capital: { least: 0.15 } }, { margin: { least: 0.08 } }, { owes: { most: 0.6 } }, { profits: { least: 5 } }, { size: { least: 300 } }]; // sieve's "Good businesses", a rule at a time
+  assert.ok(read('sieve/app.js').includes('solid: { rules: { capital: 15, margin: 8, owes: 60, profits: 5, smallest: 0.3 }'), 'the rules above are the page\'s own');
   let left = rank(companies, []);
   const counts = rules.map((rule, i) => { left = left.filter((r) => fits(r.m, rule) && (i < rules.length - 1 || !flags(r.company).length)); return left.length; });
   assert.deepEqual([.../const LEFT = ([^;]+);/.exec(read('js/apps.js'))[1].matchAll(/, (\d+)\]/g)].map(([, n]) => Number(n)), counts);
