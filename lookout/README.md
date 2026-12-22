@@ -10,7 +10,7 @@ Nothing leaves your device. The page's Content-Security-Policy has `connect-src 
 
 ## Is it right?
 
-It goes by the same rules as opsec, a command-line tool in Python. `tools/lookout_rules.py` copies the rules across and writes down opsec's answers for 61 links, 26 texts and 7 photos. The tests want the same 94 answers from the page, and the same bytes in every cleaned photo. They also cut a photo short in many places, and it has to be refused every time.
+It goes by the same rules as [opsec](https://github.com/gavingimmestad/opsec), a command-line tool in Python. `tools/lookout_rules.py` copies the rules across and writes down opsec's answers for 61 links, 26 texts and 7 photos. The tests want the same 94 answers from the page, and the same bytes in every cleaned photo. They also cut a photo short in many places, and it has to be refused every time.
 
 ```bash
 node --test test/lookout.test.mjs
