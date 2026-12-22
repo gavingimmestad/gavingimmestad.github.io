@@ -2,7 +2,7 @@
 // bars. The pure helpers at the top are tested in Node; the drawing needs a DOM.
 
 const NS = 'http://www.w3.org/2000/svg';
-const SURFACE = '#0d0e12'; // the panel's colour, for the ring around dots
+export const SURFACE = '#0d0e12'; // the panel's colour, for the ring around dots
 
 export function linear([d0, d1], [r0, r1]) {
   const k = (r1 - r0) / (d1 - d0);
@@ -33,11 +33,18 @@ export function niceDomain(lo, hi, count = 5) {
   return { domain: [ticks[0], ticks.at(-1)], ticks };
 }
 
+/** A colour scale through `stops`, each [red, green, blue], for values from 0 to 1. */
+export const ramp = (stops) => (v) => {
+  const t = Math.min(0.9999, Math.max(0, v)) * (stops.length - 1);
+  const k = Math.floor(t);
+  return `rgb(${stops[k].map((a, c) => Math.round(a + (stops[k + 1][c] - a) * (t - k))).join(',')})`;
+};
+
 const sign = (x, signed) => (x < 0 ? '−' : signed && x > 0 ? '+' : '');
 export const money = (x, signed = false) => `${sign(x, signed)}${Math.abs(x / 1e6).toFixed(1)}m`;
 export const percent = (x, places = 1, signed = false) => `${sign(x, signed)}${Math.abs(x * 100).toFixed(places)}%`;
 
-function el(parent, tag, attrs = {}, text) {
+export function el(parent, tag, attrs = {}, text) {
   const node = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
   if (text !== undefined) node.textContent = text;
@@ -46,7 +53,7 @@ function el(parent, tag, attrs = {}, text) {
 }
 
 /** Sizes the figure's svg to its width; returns the svg, emptied, and that width. */
-function canvas(figure, heightFor) {
+export function canvas(figure, heightFor) {
   const svg = figure.querySelector('svg');
   const width = Math.max(260, svg.clientWidth || figure.clientWidth);
   const height = typeof heightFor === 'function' ? heightFor(width) : heightFor;
@@ -57,7 +64,7 @@ function canvas(figure, heightFor) {
 }
 
 /** The tooltip: values lead, names follow, every string set as text. */
-function showTip(figure, x, y, title, rows) {
+export function showTip(figure, x, y, title, rows) {
   const tip = figure.querySelector('.tip');
   tip.replaceChildren();
   const head = document.createElement('p');
@@ -82,7 +89,7 @@ function showTip(figure, x, y, title, rows) {
   tip.hidden = false;
   // SVG elements have no offsetLeft, so place it from the boxes
   const box = figure.getBoundingClientRect();
-  const plot = figure.querySelector('svg').getBoundingClientRect();
+  const plot = figure.querySelector('svg, canvas').getBoundingClientRect();
   const left = plot.left - box.left + x + 14;
   const flip = left + tip.offsetWidth > box.width;
   tip.style.left = `${flip ? left - 28 - tip.offsetWidth : left}px`;
@@ -112,7 +119,7 @@ export function onResize(target, draw) {
   }).observe(target);
 }
 
-const hideTip = (figure) => { figure.querySelector('.tip').hidden = true; };
+export const hideTip = (figure) => { figure.querySelector('.tip').hidden = true; };
 
 /**
  * Lines over shared x positions `xs`. A vertical crosshair snaps to the nearest x and the
@@ -121,7 +128,7 @@ const hideTip = (figure) => { figure.querySelector('.tip').hidden = true; };
 export function lineChart(figure, o) {
   const height = o.height ?? 270;
   const { svg, width } = canvas(figure, height);
-  const m = { top: 14, right: 18, bottom: 34, left: 50 };
+  const m = { top: 14, right: 18, bottom: 34, left: o.left ?? 50 };
   const sx = (o.x.log ? log : linear)(o.x.domain, [m.left, width - m.right]);
   const sy = linear(o.y.domain, [height - m.bottom, m.top]);
   const grid = el(svg, 'g', { class: 'grid' });

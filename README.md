@@ -1,6 +1,6 @@
 # gavingimmestad.github.io
 
-The source of a personal site: a live deep zoom into the Mandelbrot set on your GPU, three programs to use right in the browser, real output from a terminal fractal explorer, and a few finance and terminal projects.
+The source of a personal site: a live deep zoom into the Mandelbrot set on your GPU, four programs to use right in the browser, real output from a terminal fractal explorer, and a few finance and terminal projects.
 
 **Live: https://gavingimmestad.github.io/**
 
@@ -10,12 +10,13 @@ The undersleep game that used to live here moved into the mandelbrot explorer, w
 
 Each has its own page, its own tests and no dependencies, and its preview on the front page runs on the same engine. The folder names link to how each one works and what it found.
 
-| [matchbook](matchbook/) | [contagion](contagion/) | [recalc](recalc/) |
-|---|---|---|
-| [![A heat map of orders waiting on a simulated stock exchange](matchbook/still.webp)](https://gavingimmestad.github.io/matchbook/) | [![Forty banks joined by their loans](contagion/still.webp)](https://gavingimmestad.github.io/contagion/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) |
+| [matchbook](matchbook/) | [contagion](contagion/) | [ballast](ballast/) | [recalc](recalc/) |
+|---|---|---|---|
+| [![A heat map of orders waiting on a simulated stock exchange](matchbook/still.webp)](https://gavingimmestad.github.io/matchbook/) | [![Forty banks joined by their loans](contagion/still.webp)](https://gavingimmestad.github.io/contagion/) | [![A grid of what a portfolio held, year by year](ballast/still.webp)](https://gavingimmestad.github.io/ballast/) | [![A spreadsheet of what a company is worth](recalc/still.webp)](https://gavingimmestad.github.io/recalc/) |
 
 - **matchbook** is a stock exchange's matching engine: a price-time priority order book in typed arrays, with noise traders, informed traders and a market maker to trade against. Under the live market, its page follows one trade step by step, and has three experiments on what trading really costs. It gets through 17 million orders a second in a browser on a laptop, and a button times it on yours. The tests send 30,000 random orders to it and to a slow, obvious book, and every trade has to match.
 - **contagion** is forty made-up banks that lend to each other. Knock one over and it works out who can still pay whom (Eisenberg and Noe's clearing model, with failure costs and fire sales), round by round, and what sank each one. Then it tries eight ways to stop it on a hundred banking systems. The tests solve 30 systems a second way and compare every payment.
+- **ballast** splits money across 30 US industries in seven ways, from an even split to risk parity, hierarchical risk parity, Markowitz's maximum Sharpe and momentum, and runs each through eighty years of real returns. Then it asks whether the winner was lucky: by shuffling history a thousand times, by counting every version tried (White's reality check), and by looking at what happened after the idea was published. The tests compare every method with scipy.
 - **recalc** is a spreadsheet: a parser, 54 functions and a dependency graph that recalculates only what an edit can reach. Pick a cell and it shows its working, piece by piece. `test/excel.json` holds 1,200 formulas, most of them random, with Microsoft Excel's answers. It agrees on 1,189; the rest are `RATE` calls Excel gives up on and numbers typed with more than 15 digits.
 
 ## What else is on the page
@@ -64,6 +65,8 @@ npm test                      # node --test
 
 `tools/market.mjs` runs every matchbook experiment again and rewrites `matchbook/results.js`, which takes about a minute: `node tools/market.mjs`.
 
+`tools/ballast.mjs` runs ballast's eighty years again from Kenneth French's data and rewrites `ballast/market.js` and `ballast/results.js`, which takes two or three minutes; its first lines say what to download. The data itself can't be shared, so it stays out of this repository. `tools/ballast_check.py` rewrites scipy's answers in `test/ballast.json`.
+
 `tools/excel.ps1` asks a local copy of Excel every formula in `test/excel.json` again and rewrites its answers: `powershell -ExecutionPolicy Bypass -File tools/excel.ps1`.
 
 `tools/finance.py` rewrites `finance.json` from local copies of the two banking tools: `pip install -e ../bank-alm -e ../credit-risk`, then `python tools/finance.py`.
@@ -73,7 +76,7 @@ npm test                      # node --test
 | Path | |
 |---|---|
 | `index.html`, `site.css` | the front page |
-| `matchbook/`, `contagion/`, `recalc/` | the programs, each with a README that says what every file does |
+| `matchbook/`, `contagion/`, `ballast/`, `recalc/` | the programs, each with a README that says what every file does |
 | `apps.css`, `js/apps.js` | the programs' shared look, and their live previews on the front page |
 | `og/` | the pictures links to the site show when shared |
 | `js/math.js` | palettes, reference orbits, the jumps along them, dive targets: pure and tested |

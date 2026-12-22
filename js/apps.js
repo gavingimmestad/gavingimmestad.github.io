@@ -1,4 +1,4 @@
-// The three programs at the top of the page. Each preview runs on the program's own engine, loads
+// The programs at the top of the page. Each preview runs on the program's own engine, loads
 // only when the section is near, and stops when it's off screen.
 
 async function matchbook(canvas) {
@@ -34,6 +34,34 @@ async function contagion(canvas, still) {
   };
 }
 
+async function ballast(canvas, still) {
+  const [{ byYear, grouping, madeUp, truth }, { default: market }, { brightness, HeatMap }] = await Promise.all([import('../ballast/engine.js'), import('../ballast/market.js'), import('../ballast/view.js')]);
+  const real = truth(market);
+  const order = grouping(real.cov, market.names.length);
+  const map = new HeatMap(canvas, { rows: order.length, columns: 81 });
+  const methods = [['variance', 120], ['momentum', 12], ['sharpe', 120]]; // each gets a new made-up market
+  let turn = 0;
+  let years;
+  let wait = 0;
+  const start = () => {
+    const [method, history] = methods[turn++ % methods.length];
+    years = byYear(madeUp(real, turn), { method, history });
+    map.cells = [];
+  };
+  const year = () => {
+    const { value } = years.next();
+    if (value) map.cells.push(order.map((i) => brightness(value.held[i])));
+    return value;
+  };
+  start();
+  if (still) while (year());
+  return (dt) => {
+    if ((wait -= dt) > 0) return;
+    if (still || year()) wait = 0.04; else { wait = 2.5; start(); return; }
+    map.draw();
+  };
+}
+
 async function recalc(root, still) {
   const [{ EXAMPLES }, { Sheet, keyOf }, { show }] = await Promise.all([import('../recalc/examples.js'), import('../recalc/sheet.js'), import('../recalc/show.js')]);
   const sheet = new Sheet(EXAMPLES[0].cells);
@@ -65,7 +93,7 @@ async function recalc(root, still) {
   };
 }
 
-const PREVIEWS = { matchbook, contagion, recalc };
+const PREVIEWS = { matchbook, contagion, ballast, recalc };
 
 export function startApps(section) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;

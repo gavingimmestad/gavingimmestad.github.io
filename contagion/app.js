@@ -1,4 +1,4 @@
-import { barChart, percent } from '../js/charts.js';
+import { barChart, percent, ramp } from '../js/charts.js';
 import { cascade, fragility, makeStructure, makeSystem } from './model.js';
 import { apply, REMEDIES } from './remedies.js';
 import { startStudy } from './study.js';
@@ -113,15 +113,9 @@ function drawDanger() {
 // ---- the map of capital against lending, filled in a row at a time ------------------------
 const CAPITAL = Array.from({ length: 13 }, (_, i) => 0.14 - 0.01 * i);
 const LENDING = Array.from({ length: 17 }, (_, i) => 0.05 + 0.025 * i);
-const STOPS = [[16, 19, 30], [70, 40, 120], [190, 55, 150], [255, 130, 190], [255, 235, 245]];
+const colour = ramp([[16, 19, 30], [70, 40, 120], [190, 55, 150], [255, 130, 190], [255, 235, 245]]);
 let cells = [];
 let mapJob = 0;
-
-const colour = (v) => {
-  const t = Math.min(0.9999, Math.max(0, v)) * (STOPS.length - 1);
-  const k = Math.floor(t);
-  return `rgb(${STOPS[k].map((a, c) => Math.round(a + (STOPS[k + 1][c] - a) * (t - k))).join(',')})`;
-};
 
 function mapBox() {
   const map = $('map');

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>ballast · seven ways to split your money</title>
+    <meta name="description" content="Seven ways to split money across 30 American industries, tested on eighty years of real returns, and then tested against luck." />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#05060a" />
+    <meta name="referrer" content="no-referrer" />
+    <meta property="og:title" content="ballast" />
+    <meta property="og:description" content="Seven ways to split your money, eighty years of returns, and a test for luck." />
+    <meta property="og:image" content="https://gavingimmestad.github.io/og/ballast.jpg" />
+    <meta property="og:image:alt" content="A grid of thirty industries by eighty years, brighter where more of the money went" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../site.css" />
+    <link rel="stylesheet" href="../apps.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body class="app">
+    <a class="skip" href="#program">Skip to the program</a>
+    <header class="nav scrolled">
+      <a class="brand" href="../" aria-label="z squared plus c, back to the site">z<sup>2</sup>+c</a>
+      <nav aria-label="Programs">
+        <a href="../matchbook/">matchbook</a>
+        <a href="../contagion/">contagion</a>
+        <a href="./" aria-current="page">ballast</a>
+        <a href="../recalc/">recalc</a>
+      </nav>
+    </header>
+
+    <main class="section app-main">
+      <div class="section-head">
+        <p class="eyebrow">Portfolios · statistics · zero dependencies</p>
+        <h1>ballast</h1>
+        <p class="lede">Seven ways to split your money across 30 American industries, from an equal slice of each to the maths that won Markowitz a Nobel prize. <strong>Pick one and see what it would have held</strong> every year since 1946, and what that would have made. Then try it in a market that never happened.</p>
+        <nav class="toc" aria-label="On this page"><a href="#side">Side by side</a><a href="#luck">Was it luck?</a><a href="#averages">Why the textbook loses</a><a href="#groups">What moves together</a><a href="#how">How it works</a></nav>
+      </div>
+
+      <section class="app-panel" id="program" aria-label="The portfolio">
+        <div class="app-bar" id="methods" role="group" aria-label="Way of splitting the money"></div>
+        <p class="net-story" id="story" aria-live="polite"></p>
+        <div class="holdings">
+          <canvas id="holdings" role="img" aria-label="A grid with a row for each of 30 industries and a column for each year. Squares are brighter where more of the money was. The tables below have the results."></canvas>
+          <div class="tip" hidden></div>
+        </div>
+        <figure class="chart growth">
+          <svg tabindex="0" aria-label="What $1 grew to, after costs. Arrow keys read it."></svg>
+          <figcaption><ul class="legend"><li>What $1 grew to:</li><li class="growth-name"><span class="key" style="--c: #22a9d0"></span> </li><li><span class="key" style="--c: #9b7bff"></span>Equal weights</li><li class="shade">In the grid: <span>none</span><i aria-hidden="true"></i><span>60% of the money</span></li></ul></figcaption>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="tiles">
+          <div class="tile"><p class="label">Return a year</p><p class="value" data-tile="annual"></p><p class="note"></p></div>
+          <div class="tile"><p class="label">Volatility</p><p class="value" data-tile="volatility"></p><p class="note"></p></div>
+          <div class="tile"><p class="label">Sharpe ratio</p><p class="value" data-tile="sharpe"></p><p class="note"></p></div>
+          <div class="tile"><p class="label">Worst fall</p><p class="value" data-tile="worst"></p><p class="note"></p></div>
+          <div class="tile"><p class="label">Traded a year</p><p class="value" data-tile="traded"></p><p class="note"></p></div>
+        </div>
+        <div class="app-bar sliders">
+          <button type="button" class="chip" id="real" aria-pressed="true">Real history</button>
+          <button type="button" class="chip" id="made" aria-pressed="false">A made-up market</button>
+          <label>Cost of each trade <output id="cost-out">0.25%</output><input type="range" id="cost" min="0" max="4" step="1" value="2" /></label>
+        </div>
+      </section>
+      <p class="app-note">A made-up market has the real one's averages, swings and correlations, but every month is a fresh draw, so there's nothing in the past to find. It's drawn, and everything is run on it, on your machine.</p>
+
+      <h2 id="side">Side by side</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Every method runs the same way through real history. At the start of each month it looks at the months before, picks its weights and trades to them. The Sharpe ratio is what it made over cash for each unit of risk, so a calm portfolio and a wild one can be compared.</p><p><strong>Splitting evenly is hard to beat.</strong> Four of the clever ways finish within 0.04 of it. The textbook one comes last. Only momentum, which is barely maths at all, is clearly ahead. DeMiguel, Garlappi and Uppal (2009) tried 14 methods and found none that reliably beat an even split either. The bars are buttons.</p></div>
+        <figure class="chart scores">
+          <figcaption>Sharpe ratio since July 1946, with trades costing <span id="scores-cost"></span></figcaption>
+          <svg aria-label="The Sharpe ratio of each way of splitting the money"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <details class="fin-table" id="scores-table">
+          <summary>Show the numbers</summary>
+          <table><thead><tr><th>Method</th><th>Return a year</th><th>Volatility</th><th>Sharpe ratio</th><th>Worst fall</th><th>Traded a year</th></tr></thead><tbody></tbody></table>
+        </details>
+        <details class="fin-table" id="versions-table">
+          <summary>Does it matter how far back they look? Sharpe ratios with 3, 5, 10 and 20 years of history</summary>
+          <table><thead><tr><th>Method</th><th>3 years</th><th>5 years</th><th>10 years</th><th>20 years</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="luck">Was it luck?</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Run enough tests and something always comes first. So here are three ways to find out whether coming first means anything.</p><p><strong>Shuffle history.</strong> Take the real months, crashes and all, and deal them out in a random order, 1,000 times. A method that does just as well on those isn't learning anything from the past. Not one shuffle gave momentum anything like the lead it really had. On nearly all of them it loses to an even split, mostly because of what all that trading costs.</p></div>
+        <figure class="chart luck">
+          <figcaption>Sharpe ratio minus equal weights', with trades costing 0.25%</figcaption>
+          <ul class="legend"><li><span class="swatch round" style="--c: #22a9d0"></span>real history</li><li><span class="swatch" style="--c: #6b7288"></span>the middle 90% of 1,000 shuffles</li><li><span class="key" style="--c: #6b7288"></span>all of them</li></ul>
+          <svg aria-label="Each method's real lead over equal weights beside its leads on shuffled history"></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <div class="fin-head"><p><strong>Count the tries.</strong> I ran 48 versions of these methods: every length of history, the noise turned down or not, and momentum holding three, six or ten. If not one of them were truly better than an even split, the best of 48 would still look this good about 1 time in 11. That's White's reality check (2000), and it's why a good backtest proves so little. Hierarchical risk parity shows it best: on its own its lead looks like a 1 in 16 fluke, but as one of 48 tries it's nothing special.</p><p><strong>Wait and see.</strong> Moskowitz and Grinblatt published momentum in industries in 1999. Up to then its Sharpe ratio had beaten an even split's by 0.21. Since then it's been 0.01.</p></div>
+        <figure class="chart lead">
+          <figcaption>What momentum's money came to, as a multiple of an even split's, with trades costing 0.25%</figcaption>
+          <svg tabindex="0" aria-label="Momentum's money divided by equal weights' money, by year. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <details class="fin-table" id="luck-table">
+          <summary>Show the numbers</summary>
+          <table><thead><tr><th>Method</th><th>Real lead</th><th>Shuffled, on average</th><th>Shuffles that did as well</th><th>Luck, if it were the only try</th><th>Luck, as one of 48</th></tr></thead><tbody></tbody></table>
+        </details>
+      </div>
+
+      <h2 id="averages">Why the textbook loses</h2>
+      <div class="fin">
+        <div class="fin-head"><p>Maximum Sharpe is the portfolio to hold if you know what everything will earn. You don't, so it goes by what everything has earned, and that turns out to be a terrible guide.</p><p>In a made-up market the right answer is known, so you can see how close it gets. After three years of returns it does no better than an even split. Tell it the true averages, leave it to learn how things move together, and <strong>three years gets it further than forty years does without help</strong>. Correlations show up quickly. Averages take a lifetime, and real ones don't hold still that long.</p></div>
+        <figure class="chart learn">
+          <figcaption>The Sharpe ratio maximum Sharpe really gets, in made-up markets that never change</figcaption>
+          <ul class="legend"><li><span class="key" style="--c: #e0518f"></span>told the true averages</li><li><span class="key" style="--c: #22a9d0"></span>working them out from the past</li><li><span class="key" style="--c: #9b7bff"></span>equal weights</li></ul>
+          <svg tabindex="0" aria-label="The true Sharpe ratio of the maximum Sharpe portfolio against years of returns seen. Arrow keys read it."></svg>
+          <div class="tip" hidden></div>
+        </figure>
+        <p class="app-note">This runs on your machine: 40 made-up markets for each point, before costs.</p>
+      </div>
+
+      <h2 id="groups">What moves together</h2>
+      <div class="fin">
+        <div class="fin-head"><p>How closely each pair of industries has moved together since 1946. As a list it looks like noise. In the order hierarchical risk parity works out for itself, families show up: food with drink, health and household goods, shops with clothes and restaurants, computers with services, chemicals with paper. Tobacco, utilities, coal, telecoms, mining and oil are left at the edges, because nothing else moves much like them.</p></div>
+        <div class="fin-controls" role="group" aria-label="Order of the industries"><button type="button" class="chip" id="grouped">Grouped</button><button type="button" class="chip" id="listed">As listed</button></div>
+        <figure class="chart">
+          <canvas id="matrix" role="img" aria-label="A grid of 30 industries by 30, brighter where two of them move together more closely"></canvas>
+          <figcaption class="shade"><span>barely related</span><i aria-hidden="true"></i><span>move as one</span></figcaption>
+          <div class="tip" hidden></div>
+        </figure>
+      </div>
+
+      <h2 id="how">How it works</h2>
+      <ul class="features">
+        <li><h3>No peeking</h3><p>Each month's weights come only from the months before it. The tests rewrite the future and check that no earlier choice changes.</p></li>
+        <li><h3>Noise, turned down</h3><p>Ten years of months is thin evidence for 435 correlations, so they're pulled towards their average by as much as Ledoit and Wolf (2004) work out is best. It matters less than you'd think: minimum variance has a volatility of 11.8% with it or without. Refusing to bet against anything already does the same job, as Jagannathan and Ma (2003) showed. Hierarchical risk parity takes them as they come, because it was built to cope.</p></li>
+        <li><h3>One weight at a time</h3><p>Minimum variance and maximum Sharpe move one weight at a time until none of them wants to move. Risk parity does the same (Griveau-Billion, Richard and Roncalli, 2013). Hierarchical risk parity is López de Prado's (2016): group, line up, then keep halving.</p></li>
+        <li><h3>Checked from outside</h3><p>The tests compare every method with scipy's answers on four sets of returns. The whole eighty years were run again by the Python version in backtest-lab, and every method came to the same money.</p></li>
+        <li><h3>Costs</h3><p>Everything bought or sold costs 0.25%, unless you move the slider. That's dear for today and cheap for 1946. Momentum trades five times its own value a year, so at 1% a trade it falls behind.</p></li>
+        <li><h3>What it leaves out</h3><p>Taxes, and momentum would owe plenty. Betting against things. How hard it was to buy a whole industry before there were funds for it. It's a study of methods, not advice.</p></li>
+      </ul>
+      <p class="app-note">The returns are the 30 industry portfolios in <a href="https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html">Kenneth French's data library</a>, July 1946 to October 2026, with the twenty years before for the methods to learn from. He lets people publish charts and statistics made from them, but not the returns themselves, so the real history was worked out beforehand by the same code. <a href="https://github.com/gavingimmestad/gavingimmestad.github.io/tree/main/ballast">The source</a> is engine.js for the methods and the made-up markets, luck.js for the tests against luck, and view.js for the pictures.</p>
+    </main>
+
+    <footer class="footer"><p>Runs entirely in your browser. Nothing is sent anywhere. <a href="../">Back to the site</a></p></footer>
+  </body>
+</html>

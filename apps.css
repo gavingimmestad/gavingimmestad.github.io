@@ -1,4 +1,4 @@
-/* The program pages: matchbook, contagion and recalc. Everything else comes from site.css. */
+/* The program pages: matchbook, contagion, ballast and recalc. Everything else comes from site.css. */
 .app-main { padding-top: clamp(96px, 14vh, 140px); }
 .app-main h1 {
   width: fit-content;
@@ -76,6 +76,25 @@
 .map canvas { display: block; width: 100%; max-width: 860px; cursor: pointer; }
 .map-key { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 0.8rem; color: var(--muted); }
 .map-key i { width: 160px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(16, 19, 30), rgb(70, 40, 120), rgb(190, 55, 150), rgb(255, 130, 190), rgb(255, 235, 245)); }
+
+/* ballast */
+#methods { border-top: 0; }
+.holdings { position: relative; padding: 14px 0 0 14px; border-top: 1px solid var(--border); }
+.holdings canvas { height: 400px; }
+.app-panel .growth { padding: 6px 0 16px 14px; }
+.app-panel .growth figcaption { padding: 4px 14px 0 0; }
+.legend .shade { margin-left: auto; }
+.shade { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); white-space: nowrap; }
+.shade i { width: 120px; min-width: 40px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgb(14, 18, 29), rgb(24, 70, 104), rgb(34, 169, 208), rgb(226, 249, 255)); }
+.legend .round { border-radius: 50%; }
+.chart .even { stroke: #9b7bff; shape-rendering: crispEdges; }
+.chart .whole { stroke: #6b7288; stroke-width: 2; }
+.chart .middle { fill: #6b7288; }
+.luck-row:hover .hit, .luck-row:focus-visible .hit { fill: rgba(255, 255, 255, 0.04); }
+.luck-row:focus-visible { outline: none; }
+.luck-row:focus-visible .hit { stroke: var(--c1); }
+#matrix { display: block; width: 100%; max-width: 660px; height: min(560px, 92vw); }
+@media (max-width: 560px) { .holdings, .app-panel .growth { padding-left: 6px; } .holdings canvas { height: 360px; } .legend .shade { margin-left: 0; } .legend .shade i { width: 60px; } }
 
 /* recalc */
 .sheet-tabs { border-top: 0; }
